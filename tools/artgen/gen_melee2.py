@@ -1,4 +1,4 @@
-"""Coltello, granata e balestra con le nuove mani (stessa inquadratura delle armi)."""
+"""Knife, grenade and crossbow with the new hands (same framing as the guns)."""
 import math
 import os
 import sys
@@ -22,7 +22,7 @@ def transform(shapes, R, piv, off):
     return shapes
 
 
-# --------------------------------------------------------------------------------- coltello
+# --------------------------------------------------------------------------------- knife
 def knife(grip=(4.5, Y0 - 1.5, 26.0)):
     s = []
     gx, gy, gz = grip
@@ -30,14 +30,14 @@ def knife(grip=(4.5, Y0 - 1.5, 26.0)):
     blade = lambda p: sd_tapered_capsule(p * np.array([1, 1, 3.2]), (0, 0, 0), (0, 11 * K, 0), 1.6 * K, 0.08) / 3.2
     s.append(S(blade, STEEL, 0.9, 40, pos=(gx, gy + 3.2, gz)))
     s.append(S(box((0.3, 6.0 * K, 0.1), 0.02), (90, 96, 108), pos=(gx + 0.2, gy + 3.2 + 4.8 * K, gz - 0.35)))
-    s.append(S(box((0.6, 0.45, 2.4), 0.15), POLY, 0.3, pos=(gx, gy + 2.7, gz)))                       # guardia
-    s.append(S(lambda p: sd_capsule(p, (0, 2.4, 0), (0, -4.0, 0), 1.1), POLY, 0.12, pos=(gx, gy, gz)))  # manico
+    s.append(S(box((0.6, 0.45, 2.4), 0.15), POLY, 0.3, pos=(gx, gy + 2.7, gz)))                       # guard
+    s.append(S(lambda p: sd_capsule(p, (0, 2.4, 0), (0, -4.0, 0), 1.1), POLY, 0.12, pos=(gx, gy, gz)))  # handle
     right_grip(s, gx, gy, gz, right_fist=True, left_hidden=True)
     return s
 
 
 def knife_frames():
-    # (dx, dy, rollio, imbardata, nome)
+    # (dx, dy, roll, yaw, name)
     poses = [(1.0, 0.0, 0.40, -0.25, 'knife_idle'),
              (3.5, 4.0, -0.55, -0.2, 'knife_wind'),
              (-3.0, 3.0, 1.25, 0.2, 'knife_slash1'),
@@ -49,7 +49,7 @@ def knife_frames():
         g2.shoot(s, name)
 
 
-# --------------------------------------------------------------------------------- granata
+# --------------------------------------------------------------------------------- grenade
 def grenade_ball(s, c, r=2.4):
     c = np.array(c, float)
     s.append(S(sphere(r), POLY, 0.55, 30, pos=c))
@@ -64,7 +64,7 @@ def grenade(held=True, open_=False):
     c = (1.5, Y0 + 2.5, 25.0)
     if held:
         grenade_ball(s, c)
-    # mano destra: palmo sul retro-destra della sfera, dita che la avvolgono davanti
+    # right hand: palm on the back right of the sphere, fingers around the front
     g2.right_grip(s, c[0], c[1] - 0.5, c[2], right_fist=not open_, right_open=open_, left_hidden=True)
     return s
 
@@ -79,7 +79,7 @@ def grenade_frames():
     g2.shoot(s, 'grenade_empty')
 
 
-# --------------------------------------------------------------------------------- balestra
+# --------------------------------------------------------------------------------- crossbow
 def crossbow(loaded):
     K = 1.55
     s = []
@@ -92,7 +92,7 @@ def crossbow(loaded):
         sh.pos = sh.pos * K + np.array([0.0, Y0 + 2.0, 21.0])
         s.append(sh)
     y = Y0 + 2.0
-    s.append(S(box((1.2, 3.4, 1.8), 0.6), POLY, 0.15, pos=(0, y - 5.6, 24.0), rot=rot_x(-0.3)))   # impugnatura
+    s.append(S(box((1.2, 3.4, 1.8), 0.6), POLY, 0.15, pos=(0, y - 5.6, 24.0), rot=rot_x(-0.3)))   # grip
     right_grip(s, 0, y - 4.8, 24.0)
     return s
 

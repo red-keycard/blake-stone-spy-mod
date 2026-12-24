@@ -1,9 +1,9 @@
-"""Arredi, veicoli e creature della mod: modelli Blender resi in sprite 64x64 con la palette del gioco.
+"""Furniture, vehicles and creatures of the mod: Blender models rendered as 64x64 sprites with the game palette.
 
-Uso: python3 tools/blender/props.py [nome,nome...|all] [--sheet FILE.png]
-Scrive mod/bstone_mod/sprites/sprite_<id>.vsp. Codice mappa degli arredi = 600 + (id - 900).
-Tutti i modelli sono originali del progetto (forme semplici disegnate qui sotto).
-Unita': 1 = una casella. X destra, Y lontano da chi guarda, Z su; il pavimento e' z = 0.
+Usage: python3 tools/blender/props.py [name,name...|all] [--sheet FILE.png]
+Writes mod/bstone_mod/sprites/sprite_<id>.vsp. Furniture map code = 600 + (id - 900).
+All models are original to the project (simple shapes drawn below).
+Units: 1 = one tile. X right, Y away from the viewer, Z up; the floor is z = 0.
 """
 import math
 import os
@@ -30,7 +30,7 @@ def C(name, r, g, b, metal=0.0, rough=0.55, emit=0.0, bump=0.0, bs=40.0):
 
 def P(n):
     if not isinstance(n, str):
-        return n                  # e' gia' un materiale
+        return n                  # it is already a material
     t = dict(
         wood=(0.30, 0.13, 0.05, 0, .45, 0, .3, 25), dwood=(0.13, 0.055, 0.025, 0, .4, 0, .3, 25), steel=(0.45, 0.47, 0.50, .9, .32), dsteel=(0.12, 0.13, 0.15, .8, .4),
         teal=(0.02, 0.32, 0.34, .3, .4), rust=(0.30, 0.11, 0.04, .3, .8, 0, .8, 30), yellow=(0.80, 0.42, 0.02, 0, .4), black=(0.02, 0.02, 0.022, 0, .6), white=(0.75, 0.75, 0.72, 0, .5),
@@ -42,7 +42,7 @@ def P(n):
 
 
 def B(sx, sy, sz, x, y, z, m, bev=0.01, rot=(0, 0, 0)):
-    """scatola appoggiata: z e' la quota della base"""
+    """box resting on something: z is the height of the base"""
     return box((sx, sy, sz), (x, y, z + sz / 2), P(m) if isinstance(m, str) else m, bev, rot)
 
 
@@ -74,7 +74,7 @@ def T(pts, r, m):
 
 
 def meta(name, m, els, res=0.018):
-    """creature e forme organiche: elenco di (x, y, z, raggio) o (x, y, z, (rx, ry, rz)) o capsule (p, q, r)"""
+    """creatures and organic shapes: list of (x, y, z, radius) or (x, y, z, (rx, ry, rz)) or capsules (p, q, r)"""
     mb = bpy.data.metaballs.new(name)
     mb.resolution = res
     mb.render_resolution = res
@@ -84,7 +84,7 @@ def meta(name, m, els, res=0.018):
     mb.materials.append(P(m) if isinstance(m, str) else m)
     k = 1.38
     for e in els:
-        if len(e) == 3:       # capsula: serie di sfere, cosi' si puo' assottigliare
+        if len(e) == 3:       # capsule: series of spheres, so it can taper
             p, q, r = V(e[0]), V(e[1]), e[2]
             r0, r1 = r if isinstance(r, tuple) else (r, r)
             n = max(3, int((q - p).length / (min(r0, r1) * 0.7)))
@@ -108,7 +108,7 @@ def meta(name, m, els, res=0.018):
     return o
 
 
-# ------------------------------------------------------------------ stazione della metro
+# ------------------------------------------------------------------ metro station
 def desk():
     B(.92, .42, .035, 0, 0, .34, 'wood'); B(.24, .36, .32, -.31, 0, .02, 'dsteel'); B(.05, .36, .34, .42, 0, 0, 'dsteel')
     for k in range(3): B(.19, .01, .085, -.31, -.185, .05 + k * .1, 'steel', .004); B(.06, .012, .012, -.31, -.2, .09 + k * .1, 'gold', .002)
@@ -207,7 +207,7 @@ def bridge_console():
 def captain_chair():
     Z(.16, 0, .04, 'dsteel'); Z(.05, .04, .20, 'steel'); B(.36, .34, .09, 0, 0, .20, 'leather', .03); B(.34, .07, .42, 0, .17, .27, 'leather', .03, (-.12, 0, 0)); B(.18, .08, .12, 0, .22, .69, 'leather', .03)
     for x in (-.21, .21): B(.07, .28, .05, x, -.02, .36, 'dsteel', .01); B(.05, .06, .02, x, -.12, .41, 'glow_c', .002)
-# ------------------------------------------------------------------ scafo esterno
+# ------------------------------------------------------------------ outer hull
 def o2_tank():
     for x in (-.075, .075): Z(.065, .03, .30, 'white', x); S(.065, x, 0, .30, 'white', (1, 1, .8)); Z(.067, .14, .19, 'glow_c', x); Z(.018, .34, .40, 'steel', x)
     Xc(.012, -.075, .075, 'steel', 0, .39); B(.20, .16, .03, 0, 0, 0, 'dsteel')
@@ -318,7 +318,7 @@ def wine_rack():
         for j in range(6): Yc(.050, -.115, -.08, 'black', -.36 + i * .144, .09 + j * .138); Yc(.026, -.16, -.09, 'green' if (i * 7 + j * 3) % 5 else 'red', -.36 + i * .144, .09 + j * .138)
 # ------------------------------------------------------------------ creature
 def _dog(ph, bite=0.0, lie=0.0, sit=False):
-    """dobermann: ph = fase della corsa, bite = salto con fauci aperte, lie = caduta di fianco"""
+    """dobermann: ph = phase of the run, bite = leap with open jaws, lie = falling on its side"""
     s = math.sin(ph); c = math.cos(ph)
     up = .10 * bite + .025 * abs(s) - .16 * lie
     fur = C('fur', .045, .032, .026, 0, .5, 0, .5, 60); tan = C('tan', .34, .15, .05, 0, .6)
@@ -377,14 +377,14 @@ def rat_r2(): _rat(-1.57, False)
 def rat_l1(): _rat(1.57, True)
 def rat_l2(): _rat(-1.57, True)
 def _beast(ph=0.0, arm='walk', hurt=0.0, melt=0.0):
-    """Goldfire dopo il siero: completo blu strappato, pelle verdastra, capelli bianchi, artigli"""
+    """Goldfire after the serum: torn blue suit, greenish skin, white hair, claws"""
     s = math.sin(ph) if arm == 'walk' else 0
     q = 1 - melt * .75
     sk = C('bskin', .085, .125, .035, 0, .42, 0, 1.0, 38); su = C('bsuit', .014, .026, .085, 0, .75, 0, .6, 60); hr = C('bhair', .50, .50, .50, 0, .8, 0, 1, 80)
     w = 1 + melt * .7; Zz = lambda z: z * q
     lean = -.05 * hurt
     E1 = [(0, 0, Zz(.36), (.17 * w, .13, .11 * q)), ((-.11, 0, Zz(.32)), (-.15, -.06 * s, Zz(.12)), (.085, .062)), ((.11, 0, Zz(.32)), (.15, .06 * s, Zz(.12)), (.085, .062)), (0, .02, Zz(.50), (.19 * w, .13, .12 * q))]
-    # giacca strappata: resta sulle spalle, sul dorso e sull'alto delle braccia
+    # torn jacket: stays on the shoulders, on the back and on the upper arms
     if melt < .5:
         up = arm != 'walk'
         E1 += [(-.235, .03, Zz(.735), .112), (.235, .03, Zz(.735), .112), (-.15, .05, Zz(.70), .12), (.15, .05, Zz(.70), .12), (0, .08, Zz(.68), (.20, .09, .15)), (-.17, -.045, Zz(.56), (.07, .08, .13)), (.17, -.045, Zz(.56), (.07, .08, .13)),
@@ -431,7 +431,7 @@ def acid1(): S(.085, 0, 0, .5, 'glow_v'); [S(.03, math.cos(a) * .11, 0, .5 + mat
 def acid2(): S(.075, 0, 0, .5, 'glow_v'); [S(.035, math.cos(a) * .10, 0, .5 + math.sin(a) * .10, 'glow_v') for a in (1.3, 3.2, 5.4)]
 
 
-# ------------------------------------------------------------------ strada (livello 0): stessi id degli sprite vecchi, ridisegnati
+# ------------------------------------------------------------------ street (level 0): same ids as the old sprites, redrawn
 def _car(body, kind='sedan'):
     m = {'red': C('car_r', .42, .015, .012, .35, .22), 'blue': C('car_b', .015, .055, .30, .35, .22), 'gray': C('car_g', .22, .24, .27, .5, .24), 'police': C('car_p', .02, .022, .03, .35, .2), 'van': C('car_v', .50, .47, .40, .1, .35)}[body]
     if kind == 'van':
@@ -487,7 +487,7 @@ def booth():
 def stanchion():
     for x in (-.30, .30): Z(.075, 0, .025, 'gold'); Z(.014, .02, .40, 'gold'); S(.028, x * 0, 0, .42, 'gold')
     [setattr(o, 'location', o.location) for o in ()]; T([(0, 0, .37), (.16, 0, .27), (.34, 0, .24), (.49, 0, .28)], .018, 'red'); T([(0, 0, .37), (-.16, 0, .27), (-.34, 0, .24), (-.49, 0, .28)], .018, 'red')
-# --- nuovi arredi di strada (id 1040+)
+# --- new street furniture (id 1040+)
 def excavator():
     for x in (-.17, .17): prof([(-.26, .05), (-.22, .0), (.22, .0), (.26, .05), (.22, .13), (-.22, .13)], .10, P('rubber'), x=x, bev=.01)
     B(.34, .40, .17, 0, .04, .14, 'yellow', .02); B(.17, .22, .24, -.09, -.02, .30, 'glass', .01); B(.19, .24, .02, -.09, -.02, .54, 'yellow', .006); B(.14, .20, .10, .09, .12, .31, 'dsteel', .01)
@@ -541,7 +541,7 @@ def steam_grate():
 def bags_rubble(): rubble()
 
 
-# comandi della missione dell'hangar: ogni quadro ha due stati (da fare / fatto)
+# controls of the hangar mission: every panel has two states (to do / done)
 def _panel(done, kind):
     B(.50, .34, .10, 0, 0, 0, 'black', .02); B(.36, .24, .42, 0, .02, .10, 'dsteel', .02); B(.52, .30, .10, 0, -.02, .50, 'hull', .02, (rad(24), 0, 0))
     g = 'glow_g' if done else 'glow_r'
@@ -579,7 +579,7 @@ def rotary_belt():
 
 SPRITES = {957: 'desk', 958: 'office_chair', 959: 'locker', 960: 'bench', 961: 'ticket_machine', 962: 'turnstile', 963: 'rubble', 964: 'oil_drum', 965: 'station_clock', 966: 'signal_red', 967: 'signal_green', 968: 'forklift',
            969: 'pallet', 970: 'crane_hook', 971: 'pipe_valve', 972: 'reactor', 973: 'bunk', 974: 'cargo_net', 975: 'bridge_console', 976: 'captain_chair', 977: 'o2_tank', 978: 'repeater_on', 979: 'repeater_off', 980: 'dish', 981: 'solar',
-           982: 'thruster', 983: 'armchair', 984: 'statue', 985: 'piano', 986: 'dining', 987: 'topiary', 988: 'fountain', 989: 'column', 990: 'chandelier', 991: 'barrel', 992: 'floor_lamp', 993: 'armor', 994: 'globe', 995: 'motorboat',
+           982: 'thruster', 983: 'armchair', 984: 'statue', 985: 'floor', 986: 'dining', 987: 'topiary', 988: 'fountain', 989: 'column', 990: 'chandelier', 991: 'barrel', 992: 'floor_lamp', 993: 'armor', 994: 'globe', 995: 'motorboat',
            996: 'ac_unit', 997: 'serum', 998: 'garden_lamp', 999: 'wine_rack',
            900: 'car_red', 901: 'car_blue', 902: 'car_police', 903: 'van', 904: 'street_lamp', 905: 'barrier', 906: 'bench', 907: 'bin_', 908: 'street_tree', 909: 'hydrant', 910: 'cone', 911: 'dumpster', 912: 'car_gray', 913: 'manhole', 914: 'traffic_light', 915: 'booth', 954: 'stanchion',
            1040: 'excavator', 1041: 'scaffold', 1042: 'cement_mixer', 1043: 'brick_pile', 1044: 'phone_booth', 1045: 'newsstand', 1046: 'planter', 1047: 'motorbike', 1048: 'portable_toilet', 1049: 'work_light', 1050: 'flagpole', 1051: 'bollards', 1052: 'cable_reel', 1053: 'pipes_stack', 1054: 'lobby_plant', 1055: 'trash_bags', 1056: 'newspapers', 1057: 'steam_grate',
@@ -600,7 +600,7 @@ def scene(res=256):
     cd.type = 'ORTHO'; cd.ortho_scale = 1.0
     a = rad(9)
     cam.rotation_euler = (math.pi / 2 - a, 0, 0)
-    # il fondo dell'immagine e' il pavimento a y = -0.12
+    # the bottom of the image is the floor at y = -0.12
     cam.location = (0, -4 * math.cos(a), .5 * math.cos(a) + .5 * (1 - math.cos(a)) + 4 * math.sin(a) - .01)
     sc.camera = cam
     for e, rot, col in ((3.2, (52, 0, -38), (1, .95, .85)), (1.1, (60, 0, 60), (.6, .75, 1)), (1.6, (-50, 0, 20), (.8, .9, 1))):
@@ -617,7 +617,7 @@ def scene(res=256):
 def render_sprite(name, out='/tmp/props'):
     sc = scene()
     globals()[name]()
-    for o in list(sc.objects):      # anche le metaball seguono la rotazione del modello
+    for o in list(sc.objects):      # metaballs follow the rotation of the model too
         if o.type == 'META':
             o.parent = fpw.ROOT
     os.makedirs(out, exist_ok=True)

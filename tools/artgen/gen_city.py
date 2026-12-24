@@ -1,10 +1,10 @@
-"""Grafica del Piano 0: facciate, cielo notturno, asfalto e oggetti di strada.
+"""Artwork of Floor 0: facades, night sky, asphalt and street objects.
 
 Output in <out>/bstone_mod:
-  walls/page_<n>.raw      pagine 64x64 (indici palette, colonne) che sostituiscono
-                          muri/texture mai usati dai livelli originali
-  sprites/sprite_<id>.vsp sprite nel formato compresso del gioco (id 900+)
-  preview/*.png           anteprime
+  walls/page_<n>.raw      64x64 pages (palette indices, columns) replacing
+                          walls/textures never used by the original levels
+  sprites/sprite_<id>.vsp sprite in the compressed game format (id 900+)
+  preview/*.png           previews
 """
 import math
 import os
@@ -25,7 +25,7 @@ rng = np.random.default_rng(7)
 
 
 def quantize(rgb, alpha=None):
-    """rgb: HxWx3 in 0..255 -> indici palette (0 = trasparente)."""
+    """rgb: HxWx3 in 0..255 -> palette indices (0 = transparent)."""
     h, w, _ = rgb.shape
     flat = rgb.reshape(-1, 3).astype(float)
     d = ((flat[:, None, :] - PAL[None, 1:, :]) ** 2 * np.array([3, 4, 2])).sum(axis=2)
@@ -45,13 +45,13 @@ def save_preview(name, idx, scale=4):
 
 def save_page(page, idx):
     os.makedirs(os.path.join(OUT, "walls"), exist_ok=True)
-    # le pagine dei muri sono memorizzate per colonne (x esterno)
+    # wall pages are stored by columns (x outer)
     with open(os.path.join(OUT, "walls", f"page_{page}.raw"), "wb") as f:
         f.write(idx.T.astype(np.uint8).tobytes())
 
 
 def save_sprite(sprite_id, idx):
-    """Codifica uno sprite 64x64 nel formato compresso di Wolf3D/Blake Stone."""
+    """Encodes a 64x64 sprite in the compressed Wolf3D/Blake Stone format."""
     assert idx.shape == (64, 64)
     cols = [x for x in range(64) if (idx[:, x] > 0).any()]
     left, right = cols[0], cols[-1]
@@ -72,7 +72,7 @@ def save_sprite(sprite_id, idx):
             else:
                 y += 1
         runs_per_col.append(runs)
-    # dimensione comandi: per colonna 6 byte per run + 2 di terminatore
+    # command size: 6 bytes per run for each column + 2 of terminator
     cmd_size = sum(len(r) * 6 + 2 for r in runs_per_col)
     pixel_base = header_size + cmd_size
     offsets = []
@@ -91,7 +91,7 @@ def save_sprite(sprite_id, idx):
 
 
 # =============================================================================
-# Texture dei muri (64x64, pixel art disegnata a mano con un po' di rumore)
+# Wall textures (64x64, hand drawn pixel art with a little noise)
 # =============================================================================
 
 def noise_tex(base, amount, size=64):
@@ -100,23 +100,23 @@ def noise_tex(base, amount, size=64):
 
 
 def brick_facade(dark=False):
-    """Pianterreno di un palazzo: mattoni, vetrina illuminata, insegna."""
+    """Ground floor of a building: bricks, lit shop window, sign."""
     img = noise_tex((112, 58, 44), 6)
-    # mattoni
+    # bricks
     for y in range(0, 64, 5):
         img[y, :, :] = (70, 40, 32)
         off = 0 if (y // 5) % 2 == 0 else 6
         for x in range(off, 64, 12):
             img[y:y + 5, x, :] = (70, 40, 32)
-    # cornicione superiore in pietra
+    # upper stone cornice
     img[0:6, :, :] = noise_tex((150, 146, 136), 5)[0:6]
     img[6, :, :] = (60, 58, 56)
-    # insegna del negozio
+    # shop sign
     img[10:17, 6:58, :] = (24, 30, 70)
     img[10, 6:58, :] = img[16, 6:58, :] = (200, 200, 210)
-    for i, x in enumerate(range(10, 54, 6)):     # lettere luminose stilizzate
+    for i, x in enumerate(range(10, 54, 6)):     # stylised glowing letters
         img[12:15, x:x + 4, :] = (250, 210, 90) if i % 3 else (255, 120, 80)
-    # vetrina con luce calda e sagome di scaffali
+    # shop window with warm light and shelf outlines
     img[22:56, 6:40, :] = (240, 196, 120)
     img[22:56, 6:40, :] *= np.linspace(1.0, 0.75, 34)[:, None, None]
     for y in (32, 44):
@@ -127,11 +127,11 @@ def brick_facade(dark=False):
     img[22:56, 6, :] = img[22:56, 39, :] = (40, 40, 44)
     img[22, 6:40, :] = (40, 40, 44)
     img[38:40, 6:40, :] = (40, 40, 44)
-    # porta d'ingresso
+    # front door
     img[24:60, 44:58, :] = (40, 44, 52)
     img[26:58, 46:56, :] = (90, 110, 130)
     img[40:42, 53:55, :] = (220, 210, 150)
-    # zoccolo
+    # plinth
     img[58:64, :, :] = noise_tex((90, 90, 92), 4)[58:64]
     if dark:
         img *= 0.72
@@ -139,23 +139,23 @@ def brick_facade(dark=False):
 
 
 def star_facade(dark=False):
-    """Facciata dello STAR Institute: vetrata blu con montanti in acciaio."""
+    """STAR Institute facade: blue glazing with steel frames."""
     img = noise_tex((30, 50, 90), 4)
-    # riflessi sul vetro
+    # reflections on the glass
     for x in range(64):
         img[:, x, :] += 18 * math.sin(x * 0.21) + 10
     for y in range(64):
         img[y, :, 2] += y * 0.4
-    # montanti
+    # frames
     for x in (0, 1, 31, 32, 62, 63):
         img[:, x, :] = (150, 156, 170)
     for y in (0, 1, 21, 22, 42, 43):
         img[y, :, :] = (150, 156, 170)
-    # finestre accese (uffici di notte)
+    # lit windows (offices at night)
     for (x0, y0) in ((4, 4), (36, 25), (8, 46)):
         img[y0:y0 + 14, x0:x0 + 22, :] = (200, 220, 170)
         img[y0 + 10:y0 + 14, x0:x0 + 22, :] = (120, 130, 110)
-    # fascia luminosa ciano dello STAR in basso
+    # cyan STAR light strip at the bottom
     img[56:60, :, :] = (60, 230, 255)
     img[60:64, :, :] = (60, 64, 76)
     if dark:
@@ -171,7 +171,7 @@ def night_sky():
         x, y = rng.integers(0, 64, 2)
         b = rng.integers(150, 255)
         img[y, x] = (b, b, min(255, b + 20))
-    # bagliore arancione della citta'
+    # orange glow of the city'
     img[:, :, 0] += 6
     return quantize(np.clip(img, 0, 255))
 
@@ -181,18 +181,18 @@ def asphalt():
     for _ in range(40):
         x, y = rng.integers(0, 64, 2)
         img[y, x] = (80, 80, 84)
-    # crepe sottili
+    # thin cracks
     for t in range(30):
         img[int(20 + t * 0.7) % 64, int(10 + t) % 64] = (34, 34, 36)
     return quantize(np.clip(img, 0, 255))
 
 
 # =============================================================================
-# Oggetti di strada (sprite 64x64 renderizzati in 3D)
+# Street objects (64x64 sprites rendered in 3D)
 # =============================================================================
 
 def render_sprite(shapes, cam=(0.0, 1.4, -9.0), look=(0, 0.8, 0), fov=44, max_w=60, max_h=60):
-    """Renderizza, ritaglia e appoggia l'oggetto sul fondo dello sprite 64x64."""
+    """Renders, crops and rests the object on the bottom of the 64x64 sprite."""
     rgb, a = render(shapes, 128, 128, cam, look, fov_deg=fov, light=(-0.4, 0.9, -0.5), ss=2)
     ys, xs = np.nonzero(a > 0.5)
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
@@ -226,7 +226,7 @@ def cap(a, b, r):
 
 
 def car(body, roof=None, police=False, van=False):
-    """Auto vista di tre quarti (il motore mostra gli oggetti sempre di fronte)."""
+    """Car in three-quarter view (the engine always shows objects from the front)."""
     roof = roof or body
     s = []
     L, W = (2.6, 1.0) if not van else (2.6, 1.05)
@@ -243,12 +243,12 @@ def car(body, roof=None, police=False, van=False):
                            pos=(x * (W - 0.02), 0.38, z)))
         s.append(Shape(lambda p: np.linalg.norm(p, axis=-1) - 0.14, (255, 245, 200), 0.0, pos=(x * 0.68, 0.72, L + 0.05), emissive=True))
         s.append(Shape(lambda p: np.linalg.norm(p, axis=-1) - 0.12, (230, 40, 40), 0.0, pos=(x * 0.7, 0.75, -L - 0.05), emissive=True))
-    s.append(Shape(box((W * 0.75, 0.08, 0.05), 0.02), (30, 30, 34), 0.2, pos=(0, 0.5, L + 0.12)))   # griglia
+    s.append(Shape(box((W * 0.75, 0.08, 0.05), 0.02), (30, 30, 34), 0.2, pos=(0, 0.5, L + 0.12)))   # grid
     if police:
         s.append(Shape(box((0.5, 0.08, 0.18), 0.04), (40, 80, 255), 0.0, pos=(-0.25, 1.72, -0.2), emissive=True))
         s.append(Shape(box((0.5, 0.08, 0.18), 0.04), (255, 40, 40), 0.0, pos=(0.25, 1.72, -0.2), emissive=True))
         s.append(Shape(box((W + 0.01, 0.12, 1.2), 0.02), (230, 230, 235), 0.2, pos=(0, 0.75, 0.2)))
-    # rotazione di tre quarti
+    # three-quarter rotation
     R = rot_y(0.65)
     for sh in s:
         sh.pos = sh.pos @ R.T
@@ -354,7 +354,7 @@ def guard_booth():
 
 
 def main():
-    # muri 27 e 47 -> pagine 52/53 e 92/93; texture 19 (cielo) e 20 (asfalto) -> 144, 145
+    # walls 27 and 47 -> pages 52/53 and 92/93; textures 19 (sky) and 20 (asphalt) -> 144, 145
     for page, idx, name in ((52, star_facade(), "star_facade"), (53, star_facade(True), "star_facade_dark"),
                             (92, brick_facade(), "brick_facade"), (93, brick_facade(True), "brick_facade_dark"),
                             (144, night_sky(), "night_sky"), (145, asphalt(), "asphalt")):

@@ -1,4 +1,4 @@
-"""Battute di Blake Stone (TTS Kokoro)."""
+"""Lines of Blake Stone (Kokoro TTS)."""
 import os, subprocess, sys
 import numpy as np
 from kokoro_onnx import Kokoro

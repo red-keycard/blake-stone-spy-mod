@@ -541,7 +541,7 @@ CP_itemtype NewMenu[] = {
 	"VETERAN AGENT", 0}
 };
 
-// [mod] piani della missione scelta
+// [mod] floors of the chosen mission
 CP_iteminfo FloorItems = {NM_X, 52, 0, 0, 0, 8, {60, -1, 200, 8, 1}};
 CP_itemtype FloorMenu[16];
 
@@ -785,7 +785,7 @@ void mod_menu_draw_title_underline(int center_x, int y, int half_width)
 
 
 // ===========================================================================
-// [mod] descrizione delle schermate per il menu in alta definizione (bstone_mod_menu.cpp)
+// [mod] screen description for the high definition menu (bstone_mod_menu.cpp)
 // ===========================================================================
 
 namespace {
@@ -813,7 +813,7 @@ std::string hd_save_name(int slot)
 	return name.compare(0, 10, "AUTOSAVE: ") == 0 ? name.substr(10) : name;
 }
 
-// voci e cursore: si richiama a ogni disegno, gli interruttori e i valori gia' noti restano
+// entries and cursor: called at every draw, switches and values already known are kept
 void hd_sync(const CP_iteminfo* info, const CP_itemtype* items)
 {
 	auto& v = hd_view();
@@ -859,7 +859,7 @@ void hd_description(const char* text)
 	hd_view().description = text;
 }
 
-// le schermate col menu HD si ridisegnano di continuo: sfondo e selezione sono animati
+// screens with the HD menu are redrawn all the time: background and selection are animated
 void hd_refresh()
 {
 	if (hd_view().active)
@@ -2170,7 +2170,7 @@ void US_ControlPanel(
 #endif
 }
 
-// [mod] posto del salvataggio piu' recente, -1 se non ce ne sono
+// [mod] slot of the most recent save, -1 if there are none
 static int newest_save_slot()
 {
 	auto best = -1;
@@ -2230,7 +2230,7 @@ void DrawMainMenu()
 	//
 	// CHANGE "MISSION" AND "DEMO"
 	//
-	// [mod] la prima voce riporta in partita: quella in corso o l'ultimo salvataggio
+	// [mod] the first entry goes back to the game: the current one or the last save
 	auto& continue_mi = MainMenu[MM_CONTINUE];
 	auto continue_note = std::string{};
 
@@ -2486,7 +2486,7 @@ void CP_ViewScores(
 	MenuFadeOut();
 }
 
-// [mod] scelta del piano da cui cominciare. Restituisce il piano nella missione, -1 = indietro
+// [mod] choice of the starting floor. Returns the floor within the mission, -1 = back
 extern char LocationText[];
 void LoadLocationText(
 	std::int16_t textNum);
@@ -2497,13 +2497,13 @@ static int choose_floor(int episode)
 	auto floors = bstone_mod::menu_floors(episode);
 	const auto count = std::min(static_cast<int>(floors.size()), 16);
 	auto locked = 0;
-	auto classic_locked = 0; // senza la villa, che ha la sua regola
+	auto classic_locked = 0; // without the villa, which has its own rule
 
 	for (auto i = 0; i < count; ++i)
 	{
 		auto& f = floors[static_cast<std::size_t>(i)];
 
-		// i nomi dei piani classici li da' il gioco
+		// the names of classic floors come from the game
 		if (f.name.empty())
 		{
 			LoadLocationText(static_cast<std::int16_t>(f.map + (get_assets_info().get_levels_per_episode() * episode)));
@@ -2535,7 +2535,7 @@ static int choose_floor(int episode)
 
 			if (floors[static_cast<std::size_t>(i)].map == 10)
 			{
-				row->value += "  (OPTIONAL)"; // la missione finisce al piano 9
+				row->value += "  (OPTIONAL)"; // the mission ends on floor 9
 			}
 		}
 	}
@@ -2740,7 +2740,7 @@ void DrawInstructions(
 		"ESC EXITS"
 	};
 
-	// [mod] gli stessi suggerimenti, come tasti
+	// [mod] the same hints, shown as keys
 	{
 		using Keys = std::vector<std::pair<std::string, std::string>>;
 		static const Keys keys[MAX_INSTRUCTIONS] = {
@@ -4140,7 +4140,7 @@ void SetupControlPanel()
 	ReadGameNames();
 }
 
-// [mod] salvataggio automatico nell'ultimo slot (10)
+// [mod] automatic save in the last slot (10)
 void mod_autosave(const char* description)
 {
 	constexpr auto slot = 9;
@@ -4157,7 +4157,7 @@ void mod_autosave(const char* description)
 
 	try
 	{
-		bstone::fs::create_directories(get_profile_dir().c_str()); // [mod] cartella profilo mancante
+		bstone::fs::create_directories(get_profile_dir().c_str()); // [mod] missing profile folder
 	}
 	catch (...)
 	{
@@ -4229,7 +4229,7 @@ void CleanupControlPanel()
 // ---------------------------------------------------------------------------
 void ControlPanelFree()
 {
-	hd_view().active = false; // [mod] da qui si passa a pagine o gioco
+	hd_view().active = false; // [mod] from here on: pages or game
 	UnCacheLump(CONTROLS_LUMP_START, CONTROLS_LUMP_END);
 	NewViewSize();
 }
@@ -4806,17 +4806,17 @@ std::int16_t Confirm(
 
 	Message(string);
 
-	// [mod] si risponde anche con frecce e Invio. Per uscire e' gia' scelto YES, per cio' che cancella qualcosa NO
+	// [mod] arrows and Enter work too. YES is preselected for quitting, NO for anything that deletes
 	const auto is_quit = string == QuitToDosStr;
 	auto answered = false;
 	auto old_dir = dir_None;
 
 	while (Keyboard[ScanCode::sc_return] || Keyboard[ScanCode::sc_space])
 	{
-		IN_CheckAck(); // l'Invio che ha aperto la domanda non deve anche rispondere
+		IN_CheckAck(); // the Enter that opened the question must not answer it as well
 	}
 
-	// [mod] la domanda senza il promemoria dei tasti: ci sono i pulsanti
+	// [mod] the question without the key reminder: there are buttons
 	if (hd_view().active)
 	{
 		auto& d = hd_view().dialog;
@@ -6865,7 +6865,7 @@ constexpr auto filler_cells_y = 36;
 
 void draw_filler_color_menu()
 {
-	hd_view().active = false; // [mod] la tavolozza resta quella originale
+	hd_view().active = false; // [mod] the original palette is kept
 	CA_CacheScreen(BACKGROUND_SCREENPIC);
 
 	auto color_index = 0;

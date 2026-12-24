@@ -1,15 +1,16 @@
-Crediti della mod
+Mod credits
 
-Braccia e mani in prima persona ricavate dal modello "FPS Arms" di GDQuest
+First person arms and hands derived from the "FPS Arms" model by GDQuest
 (https://github.com/gdquest-demos/godot-4-fps-arms), (c) GDQuest,
-licenza Creative Commons BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/).
-Modifiche: posa sulle armi della mod, colori di guanti e maniche, rendering in immagini HD e in sprite a 256 colori.
-Vale per le cartelle hd/<arma>/ e hd/yoke/ (cloche del volo) e per gli sprite delle armi in gfx/.
-Gli sprite e le immagini delle armi che includono le braccia sono distribuiti con la stessa licenza, solo per uso non commerciale.
+Creative Commons BY-NC-SA 4.0 licence (https://creativecommons.org/licenses/by-nc-sa/4.0/).
+Changes: posed on the mod weapons, glove and sleeve colours, rendered as HD images and as 256 colour sprites.
+This applies to the folders hd/<weapon>/ and hd/yoke/ (flight yoke) and to the weapon sprites in gfx/.
+The weapon sprites and images that include the arms are distributed under the same licence, for non-commercial use only.
 
-Interfaccia HD: caratteri DejaVu Sans (Bitstream Vera / DejaVu license, uso libero).
+HD interface: DejaVu Sans fonts (Bitstream Vera / DejaVu license, free use).
 
-Arredi, creature, texture, livelli e suoni dei livelli della mod: originali, generati dai programmi in tools/.
+Furniture, creatures, textures, levels and level sounds of the mod: original, made by the programs in tools/.
 
-Menu moderno: carattere Rajdhani, Copyright (c) 2014 Indian Type Foundry, SIL Open Font License 1.1 (https://scripts.sil.org/OFL).
-Usato in hd/menu_f_title, menu_f_item e menu_f_text. Sfondo e immagini delle missioni: originali del progetto.
+Modern menu: Rajdhani font, Copyright (c) 2014 Indian Type Foundry, SIL Open Font License 1.1 (https://scripts.sil.org/OFL).
+Used in hd/menu_f_title, menu_f_item and menu_f_text. Background and mission images: original to the project.
+Muzzle flashes (hd/flash_*.png) and menu background: original works of the project. Blake's figure in the menu is not a file: it is computed at startup from the data of the original game.

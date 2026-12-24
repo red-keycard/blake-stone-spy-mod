@@ -79,7 +79,7 @@ float calculate_vanilla_shading()
     return shading_weight;
 }
 
-// ---- [mod] effetti moderni sul mondo 3D (shading_mode 2 = originale + effetti, 3 = solo effetti)
+// ---- [mod] modern effects on the 3D world (shading_mode 2 = original + effects, 3 = effects only)
 float mod_hash(vec2 p)
 {
     return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -116,17 +116,17 @@ vec3 mod_effects(vec3 lit, vec3 base, vec2 pos, vec2 view_pos, vec2 frag_xy)
     float fog = 1.0 - exp(-dist * ubo.u_screen.z);
     col = mix(col, ubo.u_fog_color.rgb, clamp(fog * ubo.u_fog_color.a, 0.0, 1.0));
 
-    // correzione colore: un po' piu' di saturazione e contrasto
+    // colour correction: slightly more saturation and contrast
     float lum = dot(col, vec3(0.299, 0.587, 0.114));
     col = mix(vec3(lum), col, ubo.u_fx.w);
     col = clamp((col - 0.5) * (1.0 + (ubo.u_fx.w - 1.0) * 0.6) + 0.5, 0.0, 1.0);
 
-    // vignettatura
+    // vignette
     vec2 uv = frag_xy / max(ubo.u_screen.xy, vec2(1.0));
     float v = 1.0 - smoothstep(0.35, 0.95, length(uv - 0.5) * 1.25);
     col *= mix(1.0, v, ubo.u_fx.z);
 
-    // grana
+    // grain
     float n = mod_hash(floor(frag_xy) + vec2(ubo.u_fx.x * 61.0, ubo.u_fx.x * 37.0)) - 0.5;
     col += n * ubo.u_fx.y;
     return col;

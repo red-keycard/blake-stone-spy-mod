@@ -1,9 +1,9 @@
-"""Arredi dei piani classici ridisegnati (modelli originali del progetto, sprite 64x64).
+"""Furniture of the classic floors, redrawn (original models of the project, 64x64 sprites).
 
-Uso: python3 tools/blender/classic_props.py [nome,nome...|all] [--sheet FILE.png]
-Scrive mod/bstone_mod/sprites/classic/sprite_<id>.vsp: il motore li usa al posto dello sprite con lo stesso id.
-Cambia solo il disegno. BOX e' l'ingombro (x0, y0, x1, y1) nei 64x64 pixel e non si tocca: visuale, ripari e altezza
-restano quelli del 1993. Non si ridisegnano oggetti da raccogliere, cadaveri, nemici e capsule con dentro un alieno.
+Usage: python3 tools/blender/classic_props.py [name,name...|all] [--sheet FILE.png]
+Writes mod/bstone_mod/sprites/classic/sprite_<id>.vsp: the engine uses them instead of the sprite with the same id.
+Only the drawing changes. BOX is the footprint (x0, y0, x1, y1) in the 64x64 pixels and is never touched: view, cover and height
+stay those of 1993. Pickups, bodies, enemies and capsules with an alien inside are not redrawn.
 """
 import math
 import os
@@ -30,7 +30,7 @@ def _legs(xs, ys, h, m='dsteel', r=.012):
 
 
 def _shell_chair(x, a, m='blue'):
-    """sedia a guscio su stelo, girata di a gradi"""
+    """shell chair on a stem, turned by a degrees"""
     o0 = set(bpy.data.objects)
     Z(.09, 0, .015, 'dsteel'); Z(.014, .01, .24, 'steel'); prof([(-.12, .25), (.11, .235), (.15, .50), (.125, .505), (.085, .28), (-.12, .275)], .25, P(m), bev=.012); B(.20, .16, .02, 0, -.02, .27, 'black', .008)
     import mathutils
@@ -39,7 +39,7 @@ def _shell_chair(x, a, m='blue'):
         o.matrix_world = M @ o.matrix_world
 
 
-def specimen_drum():      # contenitore di campioni biologici
+def specimen_drum():      # container of biological samples
     Z(.205, 0, .42, C('slime', .16, .55, .05, .1, .22, .22)); [Z(.212, z, z + .035, 'dsteel') for z in (0, .19, .40)]; Z(.17, .435, .46, 'steel'); [Z(.012, .02, .42, 'yellow', math.cos(a) * .212, math.sin(a) * .212) for a in (-2.6, -1.0, -.4)]
     B(.15, .01, .10, -.02, -.215, .08, 'yellow', .002); B(.05, .012, .05, -.02, -.222, .105, 'black', .001, (0, .78, 0)); [S(q, x, -.19, z, C('slime2', .45, .95, .20, 0, .3, .5)) for q, x, z in ((.030, .07, .30), (.020, -.06, .33), (.016, .02, .27), (.022, .11, .10))]
 def lunch_table():
@@ -112,7 +112,7 @@ def gurney():
     B(.92, .32, .03, 0, 0, .32, 'steel', .008); B(.88, .29, .07, 0, 0, .345, 'white', .03); B(.17, .24, .05, -.33, 0, .405, 'teal', .022); [B(.03, .31, .075, x, 0, .345, 'dsteel', .004) for x in (-.06, .20)]; B(.60, .012, .012, 0, -.165, .45, 'steel', .003); [Z(.008, .34, .455, 'steel', x, -.165) for x in (-.29, 0, .29)]
 def waste_tub():
     Z(.20, 0, .40, 'dsteel', r2=.26); R(.262, .016, 0, 0, .40, 'steel'); [T([(s * .25, 0, .33), (s * .31, 0, .34), (s * .27, 0, .38)], .010, 'steel') for s in (-1, 1)]; B(.17, .012, .14, 0, -.245, .15, 'yellow', .002, (.15, 0, 0)); [S(.028, math.cos(a) * .035, -.262, .225 + math.sin(a) * .035, 'black', (1, .3, 1)) for a in (1.57, 3.67, 5.76)]; Z(.235, .37, .385, 'red'); S(.05, -.08, -.05, .39, 'white', (1.4, 1, .6))
-def statue():         # scultura astratta: atomo su piedistallo di marmo
+def statue():         # abstract sculpture: atom on a marble pedestal
     Z(.27, 0, .06, 'marble'); Z(.23, .06, .10, 'marble'); B(.30, .30, .20, 0, 0, .10, 'marble', .012); Z(.19, .30, .33, 'marble'); B(.16, .012, .06, 0, -.155, .17, 'gold', .003)
     b = 'gold'; Z(.03, .33, .50, b, r2=.018); S(.085, 0, 0, .68, b)
     for a, bb in ((0, 1.25), (1.05, 1.25), (-1.05, 1.25)):
@@ -148,12 +148,12 @@ NAMES = {2: specimen_drum, 3: lunch_table, 4: floor_lamp_, 5: lab_bench, 6: pill
 
 
 def render(i):
-    """rende il modello e lo adatta all'ingombro originale"""
+    """renders the model and fits it to the original footprint"""
     from sdf2 import quantize
     sc = props.scene(512); sc.cycles.samples = 24; NAMES[i]()
     p = f'/tmp/classic/{i}.png'; os.makedirs('/tmp/classic', exist_ok=True); sc.render.filepath = p
-    cam = sc.camera; cam.data.ortho_scale = 1.25                    # margine: niente tagli prima dell'adattamento
-    if BOX[i][3] <= 19:                                             # lampade a soffitto: si guardano da sotto
+    cam = sc.camera; cam.data.ortho_scale = 1.25                    # margin: no cuts before fitting
+    if BOX[i][3] <= 19:                                             # ceiling lamps: seen from below
         q = rad(11); cam.rotation_euler = (math.pi / 2 + q, 0, 0); cam.location = (0, -4 * math.cos(q), .85 - 4 * math.sin(q))
     bpy.ops.render.render(write_still=True)
     im = Image.open(p).convert('RGBA'); a = np.asarray(im)[..., 3] > 40; ys, xs = np.where(a); im = im.crop((int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1))
@@ -163,7 +163,7 @@ def render(i):
     al = big[..., 3].reshape(64, n, 64, n).mean((1, 3)); rgb = big[..., :3].reshape(64, n, 64, n, 3).mean((1, 3)) / np.maximum(al, 1e-3)[..., None]
     rgb = np.clip((rgb - .02) * 1.12, 0, 1); lum = rgb.mean(-1, keepdims=True); rgb = np.clip(lum + (rgb - lum) * 1.25, 0, 1)
     idx = quantize(rgb, al, dither=2.0)
-    ys, xs = np.where(idx > 0)                                      # il contorno scuro non deve allargare l'ingombro
+    ys, xs = np.where(idx > 0)                                      # the dark outline must not enlarge the footprint
     m = np.zeros((64, 64), bool); m[y0:y1, x0:x1] = True; idx = np.where(m, idx, 0)
     for word, x, y, c in {40: [('SECURITY', 15, 49, (255, 255, 255))], 22: [('EXIT', 24, 3, (255, 255, 255))]}.get(i, []):
         pixel_text(idx, word, x, y, c)
@@ -175,7 +175,7 @@ FONT = {'S': ('111', '100', '111', '001', '111'), 'E': ('111', '100', '110', '10
 
 
 def pixel_text(idx, word, x, y, c):
-    """scritte a 3x5 pixel: a questa misura il testo reso in 3D non si legge"""
+    """3x5 pixel lettering: at this size text rendered in 3D cannot be read"""
     from sdf2 import quantize
     v = int(quantize(np.full((1, 1, 3), 0.) + np.array(c) / 255, np.ones((1, 1)), dither=0)[0, 0])
     for k, ch in enumerate(word):
@@ -197,7 +197,7 @@ if __name__ == '__main__':
         if want and f.__name__ not in want and str(i) not in want:
             continue
         idx = render(i); save_sprite(i, idx); os.makedirs(f'{D}/classic', exist_ok=True); os.replace(f'{D}/sprite_{i}.vsp', f'{D}/classic/sprite_{i}.vsp')
-        tiles.append((f'{i} {f.__name__}', Image.fromarray(np.dstack([pal[idx], (idx > 0) * 255]).astype(np.uint8), 'RGBA').resize((128, 128), 0))); print('ARREDO', i, f.__name__, flush=True)
+        tiles.append((f'{i} {f.__name__}', Image.fromarray(np.dstack([pal[idx], (idx > 0) * 255]).astype(np.uint8), 'RGBA').resize((128, 128), 0))); print('FURNITURE', i, f.__name__, flush=True)
     if sheet:
         from PIL import ImageDraw
         W = 11; sh = Image.new('RGB', (W * 132, ((len(tiles) + W - 1) // W) * 146), (92, 92, 100)); d = ImageDraw.Draw(sh)

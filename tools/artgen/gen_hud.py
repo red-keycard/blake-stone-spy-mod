@@ -1,4 +1,4 @@
-"""Texture HD dell'interfaccia (font atlas, icone) per lo strato HD della mod."""
+"""HD textures of the interface (font atlas, icons) for the HD layer of the mod."""
 import math, os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import paths  # noqa
@@ -34,10 +34,10 @@ atlas('font_big', 'DejaVuSans-Bold.ttf', 96)
 atlas('font_mid', 'DejaVuSansCondensed-Bold.ttf', 44)
 atlas('font_small', 'DejaVuSansCondensed.ttf', 34)
 
-# rettangolo bianco (per barre e tacche, colorate dal vertice)
+# white rectangle (for bars and marks, coloured by the vertex)
 Image.new('RGBA', (8, 8), (255, 255, 255, 255)).save(f'{OUT}/white.png')
 
-# traccia del battito (bianca, colorata in gioco)
+# heartbeat trace (white, coloured in game)
 W, H = 512, 128
 im = Image.new('RGBA', (W, H), (255, 255, 255, 0)); a = Image.new('L', (W, H), 0); d = ImageDraw.Draw(a)
 pts = []
@@ -54,21 +54,21 @@ from PIL import ImageChops
 a = ImageChops.lighter(a, glow.point(lambda p: int(p * 0.6)))
 im.putalpha(a); im.save(f'{OUT}/heartbeat.png')
 
-# vignetta morbida dietro ai numeri (ombra per leggibilita')
+# soft vignette behind the numbers (shadow for readability)
 W, H = 256, 128
 a = Image.new('L', (W, H), 0); d = ImageDraw.Draw(a); d.ellipse([20, 20, W - 20, H - 20], fill=150)
 a = a.filter(ImageFilter.GaussianBlur(22)); im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); im.putalpha(a); im.save(f'{OUT}/shade.png')
 
-# punto del mirino
+# sight dot
 W = 64; a = Image.new('L', (W, W), 0); d = ImageDraw.Draw(a); d.ellipse([22, 22, 42, 42], fill=255)
 a = a.filter(ImageFilter.GaussianBlur(1.5)); im = Image.new('RGBA', (W, W), (255, 255, 255, 0)); im.putalpha(a); im.save(f'{OUT}/dot.png')
 
-# croce della salute
+# health cross
 W = 96; a = Image.new('L', (W, W), 0); d = ImageDraw.Draw(a)
 d.rounded_rectangle([34, 8, 62, 88], 6, fill=255); d.rounded_rectangle([8, 34, 88, 62], 6, fill=255)
 im = Image.new('RGBA', (W, W), (255, 255, 255, 0)); im.putalpha(a); im.save(f'{OUT}/cross.png')
 
-# tessera d'accesso
+# access card
 W, H = 96, 64; a = Image.new('L', (W, H), 0); d = ImageDraw.Draw(a)
 d.rounded_rectangle([2, 2, W - 3, H - 3], 10, fill=255); d.rectangle([2, 16, W - 3, 26], fill=110)
 im = Image.new('RGBA', (W, H), (255, 255, 255, 0)); im.putalpha(a); im.save(f'{OUT}/card.png')

@@ -9,10 +9,10 @@ def siren(lit):
     cx=31.5
     def put(x,y,c):
         rgb[y,x]=c; a[y,x]=1
-    for x in range(28,36): put(x,0,(70,72,78))          # piastra al soffitto
+    for x in range(28,36): put(x,0,(70,72,78))          # ceiling plate
     for y in (1,2):
         for x in range(30,34): put(x,y,(90,92,98) if x<32 else (60,62,68))
-    for x in range(28,36): put(x,3,(150,152,160) if x<32 else (100,102,110))  # base cromata
+    for x in range(28,36): put(x,3,(150,152,160) if x<32 else (100,102,110))  # chromed base
     for y in range(4,10):                                # cupola
         hw=3.6 if y<8 else 3.6-(y-7)*1.1
         for x in range(64):

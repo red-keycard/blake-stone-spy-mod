@@ -9,7 +9,7 @@ def frame(k):
     rgb=np.zeros((64,64,3)); a=np.zeros((64,64))
     def put(x,y,c,al=1):
         if 0<=x<64 and 0<=y<64: rgb[y,x]=c; a[y,x]=al
-    # polvere (grigio caldo), cresce e si dirada
+    # dust (warm grey), grows and thins out
     rad=[3.0,6.0,8.5,10.5][k]; dens=[0.5,0.9,0.75,0.45][k]
     for y in range(64):
         for x in range(64):
@@ -17,7 +17,7 @@ def frame(k):
             if d<rad and r.random()<dens*(1-0.5*d/rad):
                 g=150-int(40*d/rad)+r.integers(-12,12)
                 put(x,y,(g,g-8,g-20))
-    # nucleo luminoso e scintille
+    # bright core and sparks
     if k<=1:
         core=[(255,255,220),(255,220,120)][k]
         for dx in range(-2+k,3-k):

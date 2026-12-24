@@ -788,7 +788,7 @@ try {
 
 	auto wall_it = wall_map_.find(id);
 
-	// [mod] pagina cambiata da un livello del mod (es. la navetta): va ricreata
+	// [mod] page changed by a mod level (e.g. the shuttle): must be rebuilt
 	if (wall_it != wall_map_.end() && bstone_mod::take_dirty_wall_page(id))
 	{
 		wall_map_.erase(wall_it);

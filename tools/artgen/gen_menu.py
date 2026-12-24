@@ -1,8 +1,8 @@
-"""Caratteri e icone del menu moderno.
+"""Fonts and icons of the modern menu.
 
-Uso: python3 tools/artgen/gen_menu.py CARTELLA_FONT [CARTELLA_FOTO]     (r500.ttf r600.ttf r700.ttf: Rajdhani, licenza OFL)
-Scrive in mod/bstone_mod/hd: menu_f_title, menu_f_item, menu_f_text (.png e .txt) e le sfumature menu_grad, menu_glow, menu_ring.
-Formato .txt: dimensione ascendente interlinea larghezza altezza, poi "codice x y w h xoff yoff avanzamento".
+Usage: python3 tools/artgen/gen_menu.py FONT_FOLDER [PHOTO_FOLDER]     (r500.ttf r600.ttf r700.ttf: Rajdhani, OFL licence)
+Writes to mod/bstone_mod/hd: menu_f_title, menu_f_item, menu_f_text (.png and .txt) and the gradients menu_grad, menu_glow, menu_ring.
+.txt format: size ascender line_height width height, then "code x y w h xoff yoff advance".
 """
 import os
 import sys
@@ -32,8 +32,8 @@ def alpha(name, a):
 
 
 def photos(d):
-    """schede delle missioni 1, 3, 5 e 6: foto dei livelli della mod, fatte con BSTONE_MOD_PHOTO=1 (niente arma e scritte)
-    e senza nemici, dove si vedono solo muri e arredi disegnati dal progetto."""
+    """cards of missions 1, 3, 5 and 6: photos of the mod levels, taken with BSTONE_MOD_PHOTO=1 (no weapon or text)
+    and without enemies, where only walls and furniture drawn by the project are visible."""
     import cv2
     def grade(a, gain, tint, con=1.15):
         a = a.astype(np.float32) / 255 * gain; l = a.mean(2, keepdims=True); a = (l + (a - l) * .85) ** con * np.array(tint, np.float32)
@@ -41,10 +41,10 @@ def photos(d):
         return np.clip(a * (1 - .35 * (xx ** 2 + yy ** 2) / 2)[..., None], 0, 1)
     def put(n, a): cv2.imwrite(os.path.join(HD, n + '.png'), (cv2.resize(a, (640, 400), interpolation=cv2.INTER_AREA)[..., ::-1] * 255).astype(np.uint8), [cv2.IMWRITE_PNG_COMPRESSION, 9])
     im = lambda n: cv2.imread(os.path.join(d, n + '.png'))[..., ::-1]
-    put('menu_m1', grade(im('strada')[40:720, 60:1148], 1.9, (.92, .98, 1.18)))
+    put('menu_m1', grade(im('street')[40:720, 60:1148], 1.9, (.92, .98, 1.18)))
     put('menu_m3', grade(im('metro')[180:642, 540:1280], 2.6, (1.08, 1.0, .86)))
-    put('menu_m5', grade(im('plancia')[60:660, 160:1120], 1.25, (.82, .98, 1.16)))
-    a = im('scafo').copy(); sky = cv2.imread(os.path.join(HD, 'mesh_sky_b.png'))[..., ::-1]; h, w = a.shape[:2]
+    put('menu_m5', grade(im('bridge')[60:660, 160:1120], 1.25, (.82, .98, 1.16)))
+    a = im('hull').copy(); sky = cv2.imread(os.path.join(HD, 'mesh_sky_b.png'))[..., ::-1]; h, w = a.shape[:2]
     pl = cv2.resize(sky[0:768, 0:1365], (w, h), interpolation=cv2.INTER_AREA); dark = (a.max(2) < 34).astype(np.uint8); dark[330:] = 0
     m = cv2.GaussianBlur(cv2.morphologyEx(dark, cv2.MORPH_CLOSE, np.ones((9, 9))).astype(np.float32), (0, 0), 1.2)[..., None]; yy, xx = np.mgrid[0:h, 0:w]; m[(xx < 590) & (yy > (xx - 345) * .60)] = 0
     put('menu_m6', grade(np.clip(a * (1 - m) + np.maximum(a, np.roll(pl, 330, 1)) * m, 0, 255)[0:720, 128:1280], 1.15, (.94, .99, 1.10)))

@@ -1,8 +1,8 @@
-"""Suoni dei livelli e delle creature della mod: tutto sintetizzato qui, nessun campione esterno.
+"""Sounds of the mod levels and creatures: all synthesised here, no external samples.
 
-Uso: python3 tools/audio/gen_world.py [nome ...]
-Scrive mod/bstone_mod/sfx/<nome>.ogg (22050 Hz mono). I suoni continui (LOOPS) si chiudono senza
-click: la coda e' sovrapposta all'inizio (dissolvenza incrociata) e la giunzione viene misurata.
+Usage: python3 tools/audio/gen_world.py [name ...]
+Writes mod/bstone_mod/sfx/<name>.ogg (22050 Hz mono). Continuous sounds (LOOPS) close without
+clicks: the tail overlaps the start (crossfade) and the joint is measured.
 """
 import os
 import subprocess
@@ -28,7 +28,7 @@ def norm(x, p=.85): return x / max(1e-9, np.abs(x).max()) * p
 
 
 def at(total, *parts):
-    """parti: (istante, segnale)"""
+    """parts: (time, signal)"""
     y = np.zeros(int(SR * total) + 1)
     for s, x in parts:
         i = int(s * SR); n = min(len(x), len(y) - i)
@@ -43,7 +43,7 @@ def reverb(x, d=1.2, mix=.35, tone=2600):
 
 
 def modes(d, fs, ds, amps=None):
-    """corpo risonante (metallo, vetro, legno): somma di parziali che si smorzano"""
+    """resonant body (metal, glass, wood): sum of partials that die away"""
     t = T(d); amps = amps or [1 / (i + 1) ** .6 for i in range(len(fs))]
     return sum(a * np.sin(6.2832 * f * t + rng.random() * 6) * np.exp(-t / q) for f, q, a in zip(fs, ds, amps))
 
@@ -59,7 +59,7 @@ def loopify(x, fade=1.0):
     return body
 
 
-# ---- passi ------------------------------------------------------------------
+# ---- footsteps ------------------------------------------------------------------
 def step(kind, i):
     th = np.sin(6.2832 * np.cumsum(np.linspace(120, 60, int(SR * .09))) / SR) * np.exp(-np.linspace(0, 6, int(SR * .09)))
     sc = bp(noise(.07), 900 + i * 120, 4200) * env(.07, .002, 7)
@@ -70,7 +70,7 @@ def step(kind, i):
     return norm(lp(at(.5, (0, clank), (0, th), (.27, suck * .25)), 1500), .7)
 
 
-# ---- metro e scalo ----------------------------------------------------------
+# ---- metro and freight yard ----------------------------------------------------------
 def metro_wind():
     d = 13.0; t = T(d); n = noise(d); a = .55 + .3 * np.sin(6.2832 * t / 5.3) + .15 * np.sin(6.2832 * t / 2.1 + 1)
     w = lp(n, 420) * 1.2 + bp(n, 520, 760, 3) * .55 * a + bp(noise(d), 300, 340, 2) * .5 * (1 - a)
@@ -115,7 +115,7 @@ def beast_claw(): d = .32; return norm(at(.5, (0, bp(noise(d), 700, 5200) * np.s
 def acid_throw(): d = .7; b = sum(at(d, (rng.random() * .5, np.sin(6.2832 * np.cumsum(np.linspace(f, f * 2.2, int(SR * .05))) / SR) * env(.05, .004, 3)))[:int(SR * d)] for f in rng.uniform(200, 900, 16)); return norm(bp(noise(d), 300, 1600) * np.exp(-((T(d) - .16) / .12) ** 2) * 1.2 + b * .4, .85)
 
 
-# ---- cargo e scafo ----------------------------------------------------------
+# ---- cargo ship and hull ----------------------------------------------------------
 def cargo_hum():
     d = 12.; t = T(d); h = sum(np.sin(6.2832 * f * t + p) * a for f, a, p in ((41, .6, 0), (82, .4, 1), (123, .2, 2), (61.5, .25, .4), (246, .05, 0))); return loopify(norm(h * (.85 + .15 * np.sin(6.2832 * t / 6)) + lp(noise(d), 300) * 1.1 + bp(noise(d), 2600, 3400) * .035, .5), 1.5)
 def hull_creak(): d = 2.4; t = T(d); f = 118 + 34 * np.sin(6.2832 * t / 3.1) + 9 * lp(noise(d), 6) * 8; return norm(reverb(bp((2 * ((np.cumsum(f) / SR) % 1) - 1) * (.4 + .6 * np.abs(lp(noise(d), 14) * 12)), 170, 1500) * np.sin(np.linspace(0, 3.14, len(t))) ** 1.5, 1.6, .5, 1200), .75)
@@ -141,7 +141,7 @@ def sea_waves():
     d = 15.; t = T(d); n = noise(d); a = .45 + .55 * np.clip(np.sin(6.2832 * t / 6.7), 0, 1) ** 1.6; b = .4 + .6 * np.clip(np.sin(6.2832 * t / 9.1 + 2), 0, 1) ** 2; cr = np.sin(6.2832 * 4300 * t) * (np.sin(6.2832 * 31 * t) > .3) * (np.sin(6.2832 * t / 1.3) > .1); return loopify(norm(lp(n, 520) * a * 1.4 + bp(noise(d), 700, 3200) * b * a * .5, .55) + lp(cr * .02, 6000), 2.0)
 def owl(): h = lambda d, f: np.sin(6.2832 * np.cumsum(f + 14 * np.sin(np.linspace(0, 3.14, int(SR * d)))) / SR) * np.sin(np.linspace(0, 3.14, int(SR * d))) ** .8; return norm(reverb(at(2.1, (0, h(.38, 372)), (.55, h(.14, 380)), (.75, h(.14, 380)), (1.0, h(.75, 366))), 1.5, .4, 1500), .55)
 def gramophone():
-    """valzer originale in la minore, suonato da un vecchio grammofono"""
+    """original waltz in A minor, played by an old gramophone"""
     bpm = 148; b = 60 / bpm; N = lambda m: 440 * 2 ** ((m - 69) / 12)
     ch = [(45, 60, 64), (45, 60, 64), (50, 62, 65), (50, 62, 65), (52, 62, 68), (52, 62, 68), (45, 60, 64), (45, 60, 64), (53, 60, 65), (48, 60, 64), (50, 62, 65), (45, 60, 64), (52, 62, 68), (52, 59, 68), (45, 60, 64), (45, 60, 64)]
     mel = [(76, 2), (74, 1), (72, 2), (71, 1), (69, 1), (72, 1), (77, 1), (77, 3), (76, 2), (74, 1), (71, 2), (68, 1), (69, 1), (71, 1), (72, 1), (69, 3), (81, 2), (79, 1), (77, 1), (76, 2), (79, 2), (76, 1), (72, 3), (77, 1), (76, 1), (74, 1), (72, 2), (76, 1), (74, 1), (71, 1), (68, 1), (71, 3), (69, 3), (69, 3)]
@@ -190,8 +190,8 @@ if __name__ == '__main__':
         x = globals()[n](); assert np.isfinite(x).all(), n
         if n not in LOOPS: k = int(SR * .008); x[-k:] *= np.linspace(1, 0, k)
         write(n, x)
-        if n in LOOPS: print(f'{n}: {len(x) / SR:.1f} s, salto alla giunzione {abs(x[0] - x[-1]):.4f}, passo tipico {np.abs(np.diff(x)).mean():.4f}, massimo {np.abs(np.diff(x)).max():.4f}')
+        if n in LOOPS: print(f'{n}: {len(x) / SR:.1f} s, jump at the joint {abs(x[0] - x[-1]):.4f}, typical step {np.abs(np.diff(x)).mean():.4f}, maximum {np.abs(np.diff(x)).max():.4f}')
     for kind, pre in (('echo', 'step_echo_'), ('metal', 'step_metal_'), ('mag', 'step_mag_')):
         for i in range(4):
             if not want or pre + str(i + 1) in want: write(pre + str(i + 1), step(kind, i))
-    print('SUONI OK')
+    print('SOUNDS OK')

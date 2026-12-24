@@ -1,7 +1,7 @@
-"""Ingresso dello STAR Institute (Piano 0): insegna, colonne illuminate, grata segreta,
-tappeto rosso (decal del pavimento) e paletti col cordone.
+"""STAR Institute entrance (Floor 0): sign, lit columns, secret grate,
+red carpet (floor decal) and posts with rope.
 
-Uso: python3 gen_entrance.py <vgapal.cpp> <out bstone_mod>
+Usage: python3 gen_entrance.py <vgapal.cpp> <out bstone_mod>
 """
 import math
 import os
@@ -30,7 +30,7 @@ def save_level_page(page, idx):
 def marble(base=(22, 20, 26)):
     img = np.zeros((64, 64, 3)) + base
     img += rng.normal(0, 2.5, (64, 64, 1))
-    # venature
+    # veins
     for _ in range(5):
         x, y = rng.uniform(0, 64), rng.uniform(0, 64)
         a = rng.uniform(0, math.pi)
@@ -41,15 +41,15 @@ def marble(base=(22, 20, 26)):
 
 
 def sign_strip(text, width, height=22, size=17, align="center"):
-    """Lettere dorate illuminate su fascia scura; restituisce RGB float (height x width)."""
+    """Lit golden letters on a dark band; returns RGB float (height x width)."""
     im = Image.new('RGB', (width * 4, height * 4), (14, 12, 16))
     d = ImageDraw.Draw(im)
     font = ImageFont.truetype(F + 'DejaVuSans-Bold.ttf', size * 4)
     w = d.textlength(text, font=font)
-    # spaziatura uniforme tra le lettere
+    # even spacing between letters
     spacing = size * 0.5
     total = w + spacing * (len(text) - 1)
-    # allineata verso la casella vicina, cosi' la parola si legge continua tra due muri
+    # aligned to the next tile, so the word reads on across two walls
     x = {"right": width * 4 - total - spacing / 2, "left": spacing / 2}.get(align, (width * 4 - total) / 2)
     glow = Image.new('L', im.size, 0)
     gd = ImageDraw.Draw(glow)
@@ -66,24 +66,24 @@ def sign_strip(text, width, height=22, size=17, align="center"):
 
 
 def entrance_tiles():
-    """4 muri d'ingresso: insegna 'STAR' (2 caselle) e 'INSTITUTE' (2 caselle)."""
+    """4 entrance walls: signs STAR (2 tiles) and INSTITUTE (2 tiles)."""
     tiles = []
-    # ogni casella ha le sue lettere: nessuna lettera tagliata sul bordo tra due muri
+    # every tile has its own letters: no letter cut at the edge between two walls
     for text, size, al in (("ST", 17, "right"), ("AR", 17, "left"), ("INST", 12, "right"), ("ITUTE", 12, "left")):
         strip = sign_strip(text, 64, 22, size, al)
         if True:
             img = marble()
-            # cornice dorata sopra e sotto l'insegna
+            # golden frame above and below the sign
             img[2:3, :] = (200, 160, 70)
             img[27:28, :] = (200, 160, 70)
             img[4:26, :] = strip
-            # vetrata con luce calda dell'atrio
+            # glazing with the warm light of the lobby
             img[32:62, 3:61] = (120, 92, 50)
             for y in range(32, 62):
                 img[y, 3:61] += (y - 32) * 1.2
             img[32:62, 31:33] = (40, 36, 30)
             img[46:47, 3:61] = (40, 36, 30)
-            # sagome dentro (ospiti al gala)
+            # outlines inside (gala guests)
             for cx in (14, 46):
                 if rng.random() < 0.8:
                     img[38:62, cx - 3:cx + 3] = (55, 40, 30)
@@ -94,11 +94,11 @@ def entrance_tiles():
 
 
 def column_tile():
-    """Colonna di marmo scuro con lanterna calda."""
+    """Dark marble column with a warm lantern."""
     img = marble((28, 26, 32))
     img[:, 0:4] = (60, 56, 64)
     img[:, 60:64] = (60, 56, 64)
-    # lanterna
+    # lantern
     cy = 26
     yy, xx = np.mgrid[0:64, 0:64]
     d = np.hypot(xx - 32, (yy - cy) * 0.8)
@@ -111,14 +111,14 @@ def column_tile():
 
 
 def vent_tile():
-    """Pannello di servizio con grata: il passaggio segreto (muro spingibile)."""
+    """Service panel with a grate: the secret passage (pushable wall)."""
     img = gc.star_facade.__wrapped__() if hasattr(gc.star_facade, '__wrapped__') else None
     base = np.zeros((64, 64, 3)) + (30, 50, 90)
     for x in range(64):
         base[:, x, :] += 18 * math.sin(x * 0.21) + 10
     base[:, 0:2] = base[:, 62:64] = (150, 156, 170)
     base[0:2, :] = (150, 156, 170)
-    # grata in basso
+    # grate at the bottom
     base[38:60, 14:50] = (70, 74, 82)
     for y in range(40, 58, 3):
         base[y:y + 1, 16:48] = (25, 26, 30)
@@ -129,7 +129,7 @@ def vent_tile():
 
 
 def carpet_decal():
-    """Tappeto rosso (texture HD del pavimento, 256x256, il lungo e' lungo l'asse y)."""
+    """Red carpet (HD floor texture, 256x256, long side along the y axis)."""
     W = 256
     arr = np.zeros((W, W, 4))
     yy, xx = np.mgrid[0:W, 0:W]
@@ -137,18 +137,18 @@ def carpet_decal():
     red = np.array([150, 18, 26]) + rng.normal(0, 6, (W, W, 1))
     pile = 8 * np.sin(yy * 0.9 + xx * 0.13)
     arr[..., :3] = red + pile[..., None] * 0.3
-    # bordi dorati
+    # golden edges
     gold = (np.abs(xx - 52) < 5) | (np.abs(xx - (W - 52)) < 5)
     arr[gold, :3] = (205, 160, 60)
     arr[..., 3] = np.where(inside, 255, 0)
-    # ombra morbida ai lati
+    # soft shadow on the sides
     edge = np.clip(np.minimum(xx - 40, W - 40 - xx) / 6.0, 0, 1)
     arr[..., :3] *= (0.75 + 0.25 * edge)[..., None]
     Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'hd', 'decal_carpet.png'))
 
 
 def stanchion_sprite():
-    """Paletto d'ottone con cordone di velluto rosso."""
+    """Brass post with red velvet rope."""
     img = np.zeros((64, 64, 3))
     a = np.zeros((64, 64))
     for x0 in (10, 52):

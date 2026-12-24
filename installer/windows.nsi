@@ -23,13 +23,9 @@ Page custom DataPage DataLeave
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
-!insertmacro MUI_LANGUAGE "Italian"
 LangString T1 ${LANG_ENGLISH} "Original game data"
 LangString T2 ${LANG_ENGLISH} "Choose the folder that contains the .BS6 files of Blake Stone: Aliens of Gold."
 LangString T3 ${LANG_ENGLISH} "VSWAP.BS6 is not in this folder. Choose the folder of the original game (Steam or GOG) that contains the .BS6 files."
-LangString T1 ${LANG_ITALIAN} "Dati del gioco originale"
-LangString T2 ${LANG_ITALIAN} "Scegli la cartella che contiene i file .BS6 di Blake Stone: Aliens of Gold."
-LangString T3 ${LANG_ITALIAN} "VSWAP.BS6 non e' in questa cartella. Scegli la cartella del gioco originale (Steam o GOG) che contiene i file .BS6."
 Var Data
 Var Field
 Var Browse

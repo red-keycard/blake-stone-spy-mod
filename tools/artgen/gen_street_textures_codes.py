@@ -1,4 +1,4 @@
-"""Codici muro del livello 0, usati da gen_map.py e gen_street_textures.py."""
+"""Wall codes of level 0, used by gen_map.py and gen_street_textures.py."""
 CODES = dict(BRICK=3, BRICK_WIN=4, STONE=7, STONE2=8, GLASS=27, SHOP_BAR=47, LOBBY=59,
              BRICK_DARK=5, FIRE_ESC=6, SHOP_CAFE=42, SHOP_BOOKS=43, SHUTTER=44, SHOP_PHARM=46, SHOP_HOTEL=48, ALLEY_PIPE=50, ALLEY_POSTER=52, GRAFFITI=54,
              HOARD=20, HOARD_SIGN=10, CORR=16, GLASS_LIT=26, LOBBY_STAR=62, LOBBY_PLAQUE=60, GARAGE=9, CONC=1, LOBBY_GLASS=2)

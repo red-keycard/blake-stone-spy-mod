@@ -1,15 +1,15 @@
-"""Armi in prima persona in alta definizione, con le mani di Blake in posa dito per dito.
+"""High definition first person weapons, with Blake's hands posed finger by finger.
 
-Uso: python3 tools/blender/fpw.py ARMA[,ARMA...] [fotogramma,...] [--low] [--view side|front|top] [--out DIR]
-  ARMA: pistol sfp rifle ion pdu shotgun rail knife crossbow grenade yoke  (oppure: all)
-Scrive DIR/<arma>/<fotogramma>.png a schermo intero (RGBA); poi pack_weapons.py li ritaglia in hd/<arma>/.
+Usage: python3 tools/blender/fpw.py WEAPON[,WEAPON...] [frame,...] [--low] [--view side|front|top] [--out DIR]
+  WEAPON: pistol sfp rifle ion pdu shotgun rail knife crossbow grenade yoke  (or: all)
+Writes DIR/<weapon>/<frame>.png full screen (RGBA); then pack_weapons.py crops them into hd/<weapon>/.
 
-Serve il modello delle braccia "FPS Arms" di GDQuest (CC BY-NC-SA 4.0, vedi CREDITS.txt):
+Needs the "FPS Arms" model by GDQuest (CC BY-NC-SA 4.0, see CREDITS.txt):
   git clone https://github.com/gdquest-demos/godot-4-fps-arms /tmp/fpsarms
-Le armi sono modellate qui sotto con forme semplici: sono originali del progetto.
+The weapons are modelled below with simple shapes: they are original to the project.
 
-Spazio: camera nell'origine, X destra, Y avanti, Z su, metri. Ogni arma ha un suo spazio locale:
-origine = centro dell'impugnatura, +Y lungo la canna, +Z su.
+Space: camera at the origin, X right, Y forward, Z up, metres. Every weapon has its own local space:
+origin = centre of the grip, +Y along the barrel, +Z up.
 """
 import math
 import os
@@ -19,18 +19,18 @@ import bpy
 from mathutils import Matrix, Vector as V
 
 GLB = os.environ.get('FPS_ARMS', '/tmp/fpsarms/assets/fps_arms.glb')
-K = 0.80            # scala delle mani
+K = 0.80            # hand scale
 HFOV = 74
 REST_F = {'R': V((-1, 0, 0)), 'L': V((1, 0, 0))}
-REST_P = V((0, 0, -1))      # verso del palmo
-REST_H = V((0, -1, 0))      # lato dell'indice
+REST_P = V((0, 0, -1))      # direction of the palm
+REST_H = V((0, -1, 0))      # index side
 
 
 def rad(d):
     return math.radians(d)
 
 
-# ------------------------------------------------------------------ scena e materiali
+# ------------------------------------------------------------------ scene and materials
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=GLB)
@@ -65,7 +65,7 @@ def mat(name, col, metal=0.0, rough=0.5, emit=0.0, bump=0.0, bscale=300.0, coat=
         bp.inputs['Distance'].default_value = 0.001
         nt.links.new(n.outputs[0], bp.inputs['Height'])
         nt.links.new(bp.outputs[0], b.inputs['Normal'])
-        # usura: rugosita' irregolare
+        # wear: irregular roughness
         r = nt.nodes.new('ShaderNodeMapRange')
         r.inputs['To Min'].default_value = max(0.0, rough - 0.1)
         r.inputs['To Max'].default_value = min(1.0, rough + 0.12)
@@ -76,7 +76,7 @@ def mat(name, col, metal=0.0, rough=0.5, emit=0.0, bump=0.0, bscale=300.0, coat=
 
 
 def M(n):
-    """Tavolozza comune: poche tinte, cosi' tutte le armi sembrano dello stesso arsenale."""
+    """Shared palette: few shades, so all the weapons seem to come from the same arsenal."""
     t = {
         'steel': ((0.42, 0.43, 0.46), 1.0, 0.24, 0, 0.1),
         'gun': ((0.075, 0.08, 0.092), 0.9, 0.34, 0, 0.12),
@@ -103,8 +103,8 @@ def M(n):
     return mat(n, t[0], t[1], t[2], t[3], t[4])
 
 
-ROOT = None      # genitore dei pezzi in costruzione
-TAG = {}         # gruppi mobili: nome -> lista di oggetti
+ROOT = None      # parent of the pieces being built
+TAG = {}         # moving groups: name -> list of objects
 
 
 def fin(o, name, m, bev, tag, smooth=True):
@@ -150,7 +150,7 @@ def box(size, loc, m, bev=0.0012, rot=(0, 0, 0), tag=None):
 
 
 def prof(pts, width, m, x=0.0, bev=0.0015, tag=None, taper=1.0):
-    """Sagoma laterale (y, z) estrusa in larghezza: e' cosi' che un'arma prende la sua linea."""
+    """Side outline (y, z) extruded in width: this is how a weapon gets its line."""
     area = sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))
     if area < 0:
         pts = pts[::-1]
@@ -174,15 +174,15 @@ def cyl(r, y0, y1, m, x=0.0, z=0.0, r2=None, seg=40, bev=0.0008, tag=None, axis=
         o.location = (x, y0, z)
     elif axis == 'X':
         o.rotation_euler = (0, 0, -math.pi / 2)
-        o.location = (y0, x, z)          # y0..y1 lungo X, x = quota Y
+        o.location = (y0, x, z)          # y0..y1 along X, x = Y height
     else:
         o.rotation_euler = (math.pi / 2, 0, 0)
-        o.location = (x, z, y0)          # y0..y1 lungo Z, z = quota Y
+        o.location = (x, z, y0)          # y0..y1 along Z, z = Y height
     return fin(o, 'cyl', m, bev, tag)
 
 
 def tube(pts, r, m, tag=None, seg=12):
-    """Filo o tubo che passa per una lista di punti."""
+    """Wire or tube through a list of points."""
     cu = bpy.data.curves.new('c', 'CURVE')
     cu.dimensions = '3D'
     cu.bevel_depth = r
@@ -231,7 +231,7 @@ def setup_arms():
     rig.rotation_quaternion = (1, 0, 0, 0)
     rig.scale = (1, 1, 1)
     me = arms.data
-    # cuciture del modello: senza unirle la suddivisione apre dei buchi neri sul polso
+    # seams of the model: without merging them the subdivision opens black holes on the wrist
     import bmesh
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -244,7 +244,7 @@ def setup_arms():
     sleeve, edge = [], []
     for v in me.vertices:
         s = 'R' if v.co.x < 0 else 'L'
-        d = abs(v.co.x) - abs(wr[s].x)          # < 0 = oltre il polso, verso il gomito
+        d = abs(v.co.x) - abs(wr[s].x)          # < 0 = beyond the wrist, towards the elbow
         sleeve.append(1.0 if d < -0.012 else 0.0)
         edge.append(1.0 if -0.045 < d < -0.012 else 0.0)
     for n, vals in (('sleeve', sleeve), ('edge', edge)):
@@ -280,19 +280,19 @@ def setup_arms():
 
     skin_n = noise(60)
     skin = mix(skin_n, (0.44, 0.235, 0.15, 1), (0.66, 0.41, 0.29, 1))
-    col = mix(sep.outputs['Green'], skin, (0.70, 0.47, 0.38, 1))              # unghie
+    col = mix(sep.outputs['Green'], skin, (0.70, 0.47, 0.38, 1))              # nails
     leather = mix(noise(35), (0.040, 0.041, 0.047, 1), (0.070, 0.071, 0.080, 1))
     col = mix(sep.outputs['Red'], col, leather)
     fabric = mix(noise(20), (0.020, 0.024, 0.034, 1), (0.045, 0.052, 0.070, 1))
     col = mix(attr('sleeve'), col, fabric)
-    col = mix(attr('edge'), col, (0.055, 0.060, 0.075, 1))          # polsino
+    col = mix(attr('edge'), col, (0.055, 0.060, 0.075, 1))          # cuff
     L.new(col, bs.inputs['Base Color'])
     ro = mix(sep.outputs['Red'], 0.50, 0.66, 'FLOAT')
     ro = mix(attr('sleeve'), ro, 0.85, 'FLOAT')
     L.new(ro, bs.inputs['Roughness'])
     bs.inputs['Subsurface Weight'].default_value = 0.08
     bs.inputs['Subsurface Radius'].default_value = (0.01, 0.004, 0.002)
-    # rilievo: grana della pelle, pieghe del tessuto
+    # relief: skin grain, fabric folds
     h1 = noise(420, 3)
     vor = N.new('ShaderNodeTexVoronoi'); vor.inputs['Scale'].default_value = 520; L.new(tc.outputs['Object'], vor.inputs['Vector'])
     h = mix(sep.outputs['Red'], h1, vor.outputs[0], 'FLOAT')
@@ -317,7 +317,7 @@ def setup_arms():
 
 
 FINGERS = ('index', 'middle', 'ring', 'pinky')
-CURL = {                                      # flessione (gradi) delle tre falangi
+CURL = {                                      # bend (degrees) of the three phalanges
     'grip': {'index': (38, 62, 40), 'middle': (62, 84, 48), 'ring': (66, 84, 48), 'pinky': (68, 80, 46)},
     'trigger': {'index': (16, 44, 26), 'middle': (62, 86, 50), 'ring': (66, 86, 50), 'pinky': (68, 82, 48)},
     'ready': {'index': (6, 10, 8), 'middle': (62, 86, 50), 'ring': (66, 86, 50), 'pinky': (68, 82, 48)},
@@ -327,7 +327,7 @@ CURL = {                                      # flessione (gradi) delle tre fala
     'pinch': {'index': (42, 50, 24), 'middle': (48, 54, 26), 'ring': (58, 66, 34), 'pinky': (62, 70, 36)},
     'ball': {'index': (34, 40, 28), 'middle': (36, 42, 30), 'ring': (40, 46, 32), 'pinky': (46, 50, 34)},
 }
-# direzioni delle tre falangi del pollice nella base della mano: (avanti, lato indice, palmo)
+# directions of the three thumb phalanges in the hand base: (forward, index side, palm)
 THUMB = {
     'button': ((0.30, 0.80, 0.52), (0.16, 0.80, 0.58), (0.05, 0.45, 0.90)),
     'grip': ((0.62, 0.30, 0.72), (0.80, -0.05, 0.60), (0.86, -0.18, 0.48)),
@@ -343,9 +343,9 @@ def minrot(a, b):
 
 
 def pose_hand(rig, side, spec, G):
-    """spec: c = centro della presa, h = asse dell'oggetto verso l'indice, p = verso del palmo,
-    r = raggio dell'oggetto, curl/thumb = nomi o valori, e = gomito (sempre nello spazio della camera),
-    world = True se c/h/p sono nello spazio della camera e non dell'arma."""
+    """spec: c = centre of the hold, h = axis of the object towards the index, p = direction of the palm,
+    r = radius of the object, curl/thumb = names or values, e = elbow (always in camera space),
+    world = True if c/h/p are in camera space and not in weapon space."""
     if spec.get('world'):
         A = Matrix.Identity(4)
     else:
@@ -373,7 +373,7 @@ def pose_hand(rig, side, spec, G):
     for i, fn in enumerate(FINGERS):
         pb = bones[f'DEF-palm.0{i + 1}.{side}']
         Dp = D
-        if i >= 2:       # l'arco del palmo si chiude un po' verso il mignolo
+        if i >= 2:       # the arch of the palm closes a little towards the little finger
             ax = flex_axis
             Dp = D @ Matrix.Translation(pb.head_local) @ Matrix.Rotation(rad((i - 1) * 5), 4, ax) @ Matrix.Translation(-pb.head_local)
         out[pb.name] = Dp
@@ -399,7 +399,7 @@ def pose_hand(rig, side, spec, G):
         cur = Matrix.Translation(head_w) @ lin @ Matrix.Translation(-b.head_local)
         out[b.name] = cur
         prev = cur
-    # avambraccio: dal polso verso il gomito, senza torcere il polso
+    # forearm: from the wrist to the elbow, without twisting the wrist
     e = V(spec.get('e', (0.25, -0.07, -0.335) if side == 'R' else (-0.25, -0.07, -0.335)))
     if spec.get('e_local'):
         e = A @ V(spec['e_local'])
@@ -429,7 +429,7 @@ def pose_hand(rig, side, spec, G):
         bpy.context.view_layer.update()
 
 
-# ------------------------------------------------------------------ modelli delle armi
+# ------------------------------------------------------------------ weapon models
 def grip_shape(m='poly', w=0.029, tilt=0.30, top=0.030, bot=-0.066):
     prof([(-0.022, top), (0.020, top), (0.016, 0.006), (0.010, -0.03), (0.004, bot), (-0.034, bot + 0.004),
           (-0.036, bot + 0.016), (-0.029, -0.02), (-0.027, 0.008)], w, m, bev=0.006)
@@ -606,7 +606,7 @@ def model_shotgun():
     cyl(0.0024, 0.425, 0.432, 'brass', z=z + 0.030, seg=16)
     for k in range(12):
         box((0.008, 0.012, 0.002), (0, 0.13 + k * 0.024, z + 0.0275), 'gun', 0.0004)
-    for k in range(4):      # cartucce di riserva sul lato
+    for k in range(4):      # spare cartridges on the side
         cyl(0.0068, z - 0.020, z + 0.012, 'red', x=-0.0262, z=0.012 + k * 0.018, seg=24, axis='Z')
         cyl(0.0071, z + 0.008, z + 0.016, 'brass', x=-0.0262, z=0.012 + k * 0.018, seg=24, axis='Z')
     cyl(0.0088, 0, 0.044, 'red', tag='shell')
@@ -642,7 +642,7 @@ def model_rail():
 
 
 def model_rotary():
-    """cannone rotante di Goldfire: sei canne, corpo nero e finiture d'ottone"""
+    """Goldfire's rotary cannon: six barrels, black body and brass finish"""
     z = 0.050
     for k in range(6):
         a = k * math.pi / 3
@@ -660,7 +660,7 @@ def model_rotary():
     box((0.012, 0.030, 0.003), (0.016, -0.085, z + 0.0355), 'glow_o', 0.0006, tag='glow')
     grip_shape('rubber', 0.032)
     trigger()
-    # tamburo del nastro
+    # belt drum
     cyl(0.036, 0.055, 0.110, 'gun', z=z - 0.066, seg=48, tag='mag', bev=0.005)
     cyl(0.0372, 0.070, 0.080, 'brass', z=z - 0.066, seg=48, tag='mag', bev=0.001)
     cyl(0.0372, 0.090, 0.095, 'glow_o', z=z - 0.066, seg=48, tag='mag', bev=0)
@@ -669,13 +669,13 @@ def model_rotary():
 
 
 def model_knife():
-    # locale: +Z lungo la lama (impugnatura a martello), +Y verso il filo
+    # local: +Z along the blade (hammer grip), +Y towards the edge
     prof([(-0.014, -0.062), (0.012, -0.066), (0.016, -0.040), (0.012, -0.010), (0.015, 0.018), (0.013, 0.052), (-0.013, 0.052), (-0.016, 0.0)], 0.024, 'rubber', bev=0.007)
     for k in range(6):
         box((0.0255, 0.031, 0.004), (0, 0, -0.044 + k * 0.017), 'poly', 0.0015)
     prof([(-0.014, -0.074), (0.012, -0.078), (0.013, -0.062), (-0.015, -0.060)], 0.022, 'steel', bev=0.003)
     prof([(-0.022, 0.050), (0.030, 0.052), (0.028, 0.060), (-0.020, 0.060)], 0.026, 'gun', bev=0.002)
-    # lama: dorso scuro, filo lucido
+    # blade: dark back, shiny edge
     n = 26
     vs, fs = [], []
     for i in range(n + 1):
@@ -710,7 +710,7 @@ def model_crossbow():
     for s in (-1, 1):
         box((0.0014, 0.150, 0.0030), (s * 0.0164, 0.130, z), 'glow_c', 0, tag='glow')
     prof([(0.235, z - 0.018), (0.300, z - 0.014), (0.300, z + 0.012), (0.235, z + 0.016)], 0.046, 'gun', bev=0.005)
-    for s in (-1, 1):       # flettenti composti in carbonio, con pulegge
+    for s in (-1, 1):       # carbon composite limbs, with pulleys
         a = V((s * 0.020, 0.272, z)); b = V((s * 0.100, 0.262, z)); c = V((s * 0.165, 0.205, z))
         for dz in (-0.007, 0.007):
             tube([a + V((0, 0, dz)), V((s * 0.060, 0.280, z + dz)), b + V((0, 0, dz)), c + V((0, 0, dz * 0.6))], 0.0050, 'carbon')
@@ -747,7 +747,7 @@ def model_grenade():
 
 
 def model_yoke():
-    # cloche da astronave: piantone, corona aperta in alto, due impugnature con grilletto
+    # spaceship yoke: column, rim open at the top, two grips with triggers
     cyl(0.030, -0.03, 0.16, 'gun', z=-0.02, seg=48, bev=0.004)
     prof([(-0.034, -0.055), (0.010, -0.055), (0.014, 0.045), (-0.028, 0.055)], 0.100, 'gun', bev=0.010)
     prof([(-0.040, -0.030), (-0.030, -0.030), (-0.026, 0.032), (-0.036, 0.034)], 0.062, 'dark', bev=0.004)
@@ -770,10 +770,10 @@ THUMB_PRESS = ((0.32, 0.92, 0.10), (0.90, 0.42, -0.08), (0.93, -0.32, -0.15))
 
 MODELS = {k[6:]: v for k, v in globals().items() if k.startswith('model_')}
 
-# ------------------------------------------------------------------ prese e fotogrammi
-# mano destra sull'impugnatura (spazio dell'arma)
+# ------------------------------------------------------------------ holds and frames
+# right hand on the grip (weapon space)
 R_GRIP = {'e': (0.33, 0.0, -0.34), 'c': (0.000, -0.010, -0.012), 'h': (0, 0.28, 1), 'p': (-0.93, 0.36, 0.0), 'r': 0.0145, 'curl': 'trigger', 'thumb': 'along'}
-# sinistra che avvolge la destra (pistole)
+# left hand wrapping the right one (pistols)
 L_CUP = {'c': (-0.004, 0.020, -0.022), 'h': (-0.25, 0.42, 0.88), 'p': (0.90, -0.10, 0.32), 'r': 0.030, 'curl': 'wrap', 'thumb': 'along',
          'e': (-0.30, 0.03, -0.30)}
 
@@ -794,7 +794,7 @@ def lerp(a, b, t):
 
 
 def gun_frames(kind):
-    """Fotogrammi comuni alle armi con caricatore. gun = (x, y, z, imbardata, beccheggio, rollio)."""
+    """Frames shared by the weapons with a magazine. gun = (x, y, z, yaw, pitch, roll)."""
     if kind == 'pistol':
         base = (0.036, 0.372, -0.134, 4.2, 3.6, -5.0)
         tilt = (0.045, 0.345, -0.062, 10.0, 24.0, 42.0)
@@ -867,7 +867,7 @@ def frames_for(w):
             'rl_back': dict(gun=lerp(b, t, 0.4), cocked=True, left='near'),
         }
     if w == 'knife':
-        # gun qui e' l'impugnatura del coltello: x y z, imbardata, beccheggio (avanti), rollio
+        # here gun is the knife handle: x y z, yaw, pitch (forward), roll
         mk = lambda x, y, z, yaw, pit, rol, e=(0.29, -0.02, -0.36): dict(gun=(x, y, z, yaw, pit, rol), elbow=e)
         return {
             'idle': mk(0.105, 0.37, -0.128, 56, -34, 0), 'idle2': dict(mk(0.105, 0.37, -0.132, 48, -28, 6), regrip=True),
@@ -938,7 +938,7 @@ def setup_view(res, view):
     w.use_nodes = True
     nt = w.node_tree
     bg = nt.nodes['Background']
-    # ambiente sfumato: da' riflessi al metallo
+    # soft gradient surroundings: give reflections to the metal
     tc = nt.nodes.new('ShaderNodeTexCoord')
     sx = nt.nodes.new('ShaderNodeSeparateXYZ')
     nt.links.new(tc.outputs['Generated'], sx.inputs[0])
@@ -966,7 +966,7 @@ def render(weapon, only, low, view, outdir):
     ROOT = bpy.data.objects.new('gun', None)
     sc.collection.objects.link(ROOT)
     info = MODELS[weapon]()
-    res = (960, 540) if low else (1440, 810)     # coordinate riportate a 1080p da pack_weapons.py
+    res = (960, 540) if low else (1440, 810)     # coordinates brought to 1080p by pack_weapons.py
     setup_view(res, view)
     sc.render.engine = 'CYCLES'
     sc.cycles.samples = 10 if low else 20
@@ -1008,7 +1008,7 @@ def render(weapon, only, low, view, outdir):
             pl.energy = 5.0 * flash * info.get('flash_k', 1.0)
         for o in TAG.get('slide', []):
             o.location.y -= info.get('slide', 0) * fr.get('slide', 0)
-        if 'spin_z' in info:        # canne che girano attorno al loro asse
+        if 'spin_z' in info:        # barrels turning around their axis
             S = Matrix.Translation((0, 0, info['spin_z'])) @ Matrix.Rotation(rad(fr.get('spin', 0)), 4, 'Y') @ Matrix.Translation((0, 0, -info['spin_z']))
             for o in TAG['barrels']:
                 l, r0 = home[o]
@@ -1049,7 +1049,7 @@ def render(weapon, only, low, view, outdir):
             if m_ in MATS:
                 MATS[m_].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 1.3 * (fr.get('glow', 1) if not flash else 3)
 
-        # --- mano destra
+        # --- right hand
         two = True
         if weapon == 'knife':
             R = {'c': (0, 0, -0.004), 'h': (0, 0, 1), 'p': (-0.75, 0.66, 0), 'r': 0.013, 'curl': 'fist', 'thumb': 'over'}
@@ -1068,14 +1068,14 @@ def render(weapon, only, low, view, outdir):
         if fr.get('squeeze') or fr.get('fire'):
             R['curl_fix'] = {'index': (24, 56, 34)}
         if weapon not in ('knife', 'grenade', 'yoke') and not fr.get('squeeze') and str(name).startswith('rl_'):
-            R['curl'] = 'ready'       # in ricarica il dito sta fuori dal grilletto
-        if fr.get('regrip'):          # le dita si riassestano: la mano e' viva
+            R['curl'] = 'ready'       # while reloading the finger stays off the trigger
+        if fr.get('regrip'):          # the fingers settle: the hand is alive
             R['curl_fix'] = {'middle': (52, 72, 38), 'ring': (48, 66, 34), 'pinky': (40, 54, 28)}
             if weapon in ('knife', 'grenade'):
                 R['curl_fix'] = {'index': (50, 66, 36), 'middle': (62, 78, 44)} if weapon == 'knife' else {'index': (22, 28, 18), 'middle': (28, 34, 22)}
         pose_hand(rig, 'R', R, G)
 
-        # --- mano sinistra
+        # --- left hand
         L = None
         lm = fr.get('left')
         if weapon == 'yoke':
@@ -1128,7 +1128,7 @@ def render(weapon, only, low, view, outdir):
         path = os.path.join(outdir, weapon, name + ('_' + view if view else '') + '.png')
         sc.render.filepath = path
         bpy.ops.render.render(write_still=True)
-        print('FATTO', path, flush=True)
+        print('DONE', path, flush=True)
 
 
 if __name__ == '__main__':

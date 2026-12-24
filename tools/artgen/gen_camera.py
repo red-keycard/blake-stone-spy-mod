@@ -13,10 +13,10 @@ def cam(kind):
     def rect(x0,y0,x1,y1,c):
         for y in range(y0,y1+1):
             for x in range(x0,x1+1): put(x,y,c)
-    # staffa al soffitto
+    # bracket on the ceiling
     rect(29,0,34,1,MOUNT); rect(31,2,32,5,MOUNT)
     if kind=='broken':
-        # corpo inclinato e penzolante, obiettivo rotto, cavi
+        # tilted hanging body, broken lens, cables
         for i in range(10):
             rect(28+i//2, 6+i, 33+i//2, 7+i, BODY_D if i%3 else BODY)
         put(34,17,(30,30,30)); put(35,18,(255,200,80)); put(33,19,(255,240,160)); put(36,16,(255,160,40))
@@ -25,8 +25,8 @@ def cam(kind):
     rect(31,5,32,6,MOUNT)
     if kind in ('front','alert'):
         rect(26,7,37,15,BODY); rect(26,7,37,7,BODY_L); rect(26,15,37,15,BODY_D)
-        rect(24,6,39,6,BODY_D)                           # tettuccio parasole
-        for y in range(9,15):                            # obiettivo rotondo
+        rect(24,6,39,6,BODY_D)                           # sun hood
+        for y in range(9,15):                            # round lens
             for x in range(28,36):
                 dx,dy=x-31.5,y-11.5
                 d=dx*dx+dy*dy
@@ -37,7 +37,7 @@ def cam(kind):
         if kind=='alert':
             put(35,8,(255,120,90)); put(36,9,(200,30,20)); put(37,8,(200,30,20))
     else:
-        # vista di profilo: corpo allungato, obiettivo da un lato
+        # side view: long body, lens on one side
         rect(24,8,39,14,BODY); rect(24,8,39,8,BODY_L); rect(24,14,39,14,BODY_D)
         rect(22,7,41,7,BODY_D)
         lens_x = 21 if kind=='left' else 40

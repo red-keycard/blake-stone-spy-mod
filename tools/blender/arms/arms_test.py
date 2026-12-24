@@ -8,7 +8,7 @@ rig.animation_data_create(); rig.animation_data.action = act
 if hasattr(act, 'slots') and len(act.slots): rig.animation_data.action_slot = act.slots[0]
 sc = bpy.context.scene
 sc.frame_set(0)
-# materiale con maschere da colore vertice
+# material with vertex colour masks
 m = bpy.data.materials.new('ArmsMat'); m.use_nodes = True
 nt = m.node_tree; bs = nt.nodes['Principled BSDF']
 ca = nt.nodes.new('ShaderNodeVertexColor')

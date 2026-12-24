@@ -36,13 +36,13 @@ def alarm():
     gate=((t%0.3)<0.18).astype(float)
     x=np.sign(np.sin(2*np.pi*880*t))*0.25*gate*np.exp(-t/2)
     return lp(x,4000)
-def engine():  # loop di 4 s, senza click
+def engine():  # 4 s loop, without clicks
     s=4.0; t=t_axis(s)
     x=lp(noise(s),220,4)*1.6+np.sin(2*np.pi*55*t)*0.35+np.sin(2*np.pi*110*t)*0.12
     x+=bp(noise(s),900,2400)*0.08*(1+0.3*np.sin(2*np.pi*0.5*t))
     n=int(SR*0.3); x[:n]=x[:n]*np.linspace(0,1,n)+x[-n:]*np.linspace(1,0,n); x=x[:-n]
     return x
-def music():  # loop d'azione ~16 s: basso pulsante + pad + percussioni
+def music():  # action loop of about 16 s: pulsing bass + pad + percussion
     bpm=128; beat=60/bpm; bars=8; s=beat*4*bars; t=t_axis(s)
     out=np.zeros(len(t))
     roots=[55,55,65.4,49]  # A, A, C, G
@@ -81,7 +81,7 @@ save('fl_explode',explode(),0.9)
 save('fl_flyby',flyby(),0.7)
 save('fl_hit',shield_hit(),0.8)
 save('fl_alarm',alarm(),0.5)
-# loop: niente taglio della coda (save taglia solo il silenzio)
+# loop: the tail is not cut (save only cuts silence)
 save('fl_engine',engine(),0.5)
 save('fl_music',music(),0.75)
 save('fl_dock',dock(),0.8)

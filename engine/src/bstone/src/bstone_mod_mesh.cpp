@@ -1,13 +1,13 @@
 /*
-Mod per BStone: modelli 3D fermi nella mappa e sale piu' alte di una casella.
+BStone mod: static 3D models in the map and halls taller than one tile.
 
-- maps/map_<n>.mesh       triangoli gia' illuminati (li scrive tools/artgen/meshkit.py)
-- maps/map_<n>_cells.txt  una riga per rettangolo di caselle, "tipo x0 y0 x1 y1":
-    mesh    le facce dei muri che danno su queste caselle non si disegnano: le sostituisce il modello
-    glass   non ci si cammina e non ci si spara attraverso, ma si vede oltre (vetri, muso, motori)
-    block   non ci si cammina, il resto passa (arredi del modello)
+- maps/map_<n>.mesh       triangles already lit (written by tools/artgen/meshkit.py)
+- maps/map_<n>_cells.txt  one line per rectangle of tiles, "type x0 y0 x1 y1":
+    mesh    wall faces looking onto these tiles are not drawn: the model replaces them
+    glass   no walking or shooting through, but you can see past it (glass, nose, engines)
+    block   no walking, everything else passes (furniture of the model)
 
-La mappa resta quella del motore: muri, porte, nemici e salvataggi funzionano come sempre.
+The map stays that of the engine: walls, doors, enemies and saves work as always.
 */
 
 #include "bstone_mod_file.h"
@@ -90,8 +90,8 @@ void load_level_mesh(int global_index)
 		return;
 	}
 
-	// "BSM2", soffitto nascosto (0/1), numero di pezzi e di copie.
-	// Pezzo: texture[48], vertici, xyz in millesimi (int16), uv su 65535 (uint16). Copia: etichetta[16], pezzo, assi X e Y in mappa, origine.
+	// "BSM2", hidden ceiling (0/1), number of pieces and of copies.
+	// Piece: texture[48], vertices, xyz in thousandths (int16), uv over 65535 (uint16). Copy: label[16], piece, X and Y axes in the map, origin.
 	struct Piece
 	{
 		std::string tex;
@@ -189,7 +189,7 @@ bool wall_side_hidden(int x, int y, int side)
 	return nx >= 0 && ny >= 0 && nx < MAPSIZE && ny < MAPSIZE && (cells[nx][ny] & cf_mesh) != 0;
 }
 
-// caselle occupate dal modello: vale anche dopo un caricamento
+// tiles taken by the model: valid after loading a save too
 void apply_mesh_blocks()
 {
 	for (auto x = 0; x < MAPSIZE; ++x)

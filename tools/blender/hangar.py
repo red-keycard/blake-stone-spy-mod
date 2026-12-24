@@ -1,8 +1,8 @@
-"""Pezzi 3D della sala alta degli hangar: pareti, soffitto a travi, portellone, container, serbatoio, morse.
+"""3D pieces of the tall hangar hall: walls, beamed ceiling, gate, containers, tank, clamps.
 
-Uso: python3 tools/blender/hangar.py [--samples N] [--size N] [--preview FILE.png]
-Scrive tools/blender/meshes/hangar.npz e hd/mesh_hangar_a.png (STAR Institute), _b.png (Floating Fortress), mesh_sky_a/b.png.
-Ogni pezzo di parete e' largo una casella e alto 3.2: X lungo la parete, la sala sta verso -Y, Z su.
+Usage: python3 tools/blender/hangar.py [--samples N] [--size N] [--preview FILE.png]
+Writes tools/blender/meshes/hangar.npz and hd/mesh_hangar_a.png (STAR Institute), _b.png (Floating Fortress), mesh_sky_a/b.png.
+Every wall piece is one tile wide and 3.2 high: X along the wall, the hall is towards -Y, Z up.
 """
 import argparse
 import math
@@ -21,7 +21,7 @@ from meshbake import M, face_to  # noqa: E402
 from kestrel import bar, box, cyl, mask_text, stamp  # noqa: E402
 
 H = 3.2
-STEP = 14.0            # distanza tra i pezzi durante il calcolo della luce
+STEP = 14.0            # distance between the pieces while computing the light
 
 
 def mats():
@@ -36,7 +36,7 @@ def back(z0=0., z1=H, x0=0., x1=1., m='wall'):
 
 
 def common(z0=1.12):
-    """fasce che corrono lungo tutta la sala, cosi' i pezzi si uniscono"""
+    """bands running along the whole hall, so the pieces join"""
     if z0 < 1.0:
         box(1, .07, .34, .5, -.035, 0, 'plinth', .0)
     box(1, .10, .05, .5, -.05, 1.12, 'beam', .0); box(1, .06, .10, .5, -.03, 2.28, 'orange', .0)
@@ -66,7 +66,7 @@ def wC():
 
 
 def wD():
-    """porta: sotto il metro disegna il motore"""
+    """door: the engine draws below one metre"""
     back(1.0); common(1.12)
     for sx in (0, 1): box(.09, .09, 1.0, sx + (.045 if sx == 0 else -.045) * -1, -.045, 0, 'orange', .012)
     box(1.18, .10, .10, .5, -.05, 1.0, 'orange', .012); box(.72, .07, .24, .5, -.045, 1.62, 'dark', .02); box(.66, .02, .19, .5, -.085, 1.645, 'sign', .003)
@@ -74,12 +74,12 @@ def wD():
 
 
 def wG():
-    """finestra della sala controllo: si vede dall'altra parte"""
+    """control room window: you can see through it"""
     back(0, .40); back(.94, H); common(0)
     for z in (.40, .94): box(1, .14, .05, .5, 0, z - .025, 'beam', .008)
     box(.05, .10, .54, 0.0, 0, .40, 'beam', .005); box(.05, .10, .54, 1.0, 0, .40, 'beam', .005)
     face_to([(0, 0, .40), (1, 0, .40), (1, 1, .40), (0, 1, .40)], 'jamb', (0, 0, 1)); face_to([(0, 0, .94), (1, 0, .94), (1, 1, .94), (0, 1, .94)], 'jamb', (0, 0, -1))
-    # lato interno della stanza
+    # inner side of the room
     face_to([(0, 1, 0), (1, 1, 0), (1, 1, .40), (0, 1, .40)], 'plinth', (0, 1, 0)); face_to([(0, 1, .94), (1, 1, .94), (1, 1, 1.0), (0, 1, 1.0)], 'plinth', (0, 1, 0))
     box(1, .03, .04, .5, 1.01, .36, 'orange', .0)
     box(.92, .05, .70, .5, -.025, 1.50, 'wall', .02); box(.92, .05, .58, .5, -.025, 2.44, 'wall', .02)
@@ -95,7 +95,7 @@ def lintel():
 
 def ceil():
     face_to([(0, -4, H), (4, -4, H), (4, 0, H), (0, 0, H)], 'ceil', (0, 0, -1))
-    for y in (-.5, -2.5):                             # travi reticolari
+    for y in (-.5, -2.5):                             # truss beams
         for z in (2.72, 3.10): box(4, .10, .06, 2, y, z, 'truss', .006)
         for i in range(8):
             a, b = i * .5, (i + 1) * .5
@@ -108,7 +108,7 @@ def ceil():
 
 
 def gate():
-    """portellone 10 x 3 che sale"""
+    """10 x 3 gate that rises"""
     box(10, .16, 3.0, 5, .10, 0, 'gate', .01)
     for i in range(6): box(10, .10, .10, 5, .0, .25 + i * .50, 'beam', .01)
     for x in (1.25, 3.75, 6.25, 8.75): box(.18, .14, 2.9, x, -.02, .02, 'truss', .01)
@@ -139,7 +139,7 @@ def tank():
 
 
 def clamp():
-    """morsa che trattiene la gondola: la base sta nella casella, il braccio va verso -X"""
+    """clamp holding the engine pod: the base is in the tile, the arm goes towards -X"""
     box(.62, .80, .30, .55, -.5, 0, 'dark', .02); box(.44, .56, .34, .60, -.5, .28, 'orange', .03); box(.50, .30, .16, .30, -.5, .56, 'beam', .02, (0, .10, 0))
     for y in (-.24, -.76): box(.34, .12, .26, .10, y, .50, 'truss', .02); bar((.62, y, .20), (.18, y, .56), .045, 'pipe')
     box(.08, .50, .40, .0, -.5, .52, 'dark', .015); box(.10, .10, .07, .66, -.5, .62, 'red', .012)
@@ -158,7 +158,7 @@ def paint(P0, pos, nor, mid, names, part, var):
     is_ = lambda *k: np.isin(mid, [names.index(q) for q in k if q in names]); prt = lambda *k: np.isin(part, [ix[q] for q in k])
     gpos = pos + np.stack([part * 7.3, part * 0., part * 0.], -1).astype(np.float32)
     n1, n2, n3 = mb.noise(gpos, 2.4, 1), mb.noise(gpos, 9, 2), mb.noise(gpos, 33, 3)
-    # segnaletica
+    # markings
     hz = is_('haz'); col[hz] = np.where((((np.where(prt('gate', 'lintel'), x, y + x) + z) * 3.2) % 1 < .5)[hz][:, None], (.70, .47, .03), (.05, .05, .055))
     front = nor[..., 1] < -.6
     if var == 'a': big, sm, dr = '07', 'STAR HANGAR', 'EXIT'
@@ -171,11 +171,11 @@ def paint(P0, pos, nor, mid, names, part, var):
     s = prt('tank') & is_('tank'); u = np.arctan2(y + 1, x - 1); stamp(col, s & (z > 1.2) & (z < 1.8), u + 2.6, z - 1.30, 1.0, .34, mask_text('H2 FUEL', 1.0, .34, 220), (.65, .10, .04)); col[s & (np.abs(z - 2.08) < .09)] = (.70, .26, .04)
     for nm, t in (('cont1', 'STAR CARGO'), ('cont2', 'S.T.A.R. 212')):
         s = prt(nm) & is_('c1', 'c2') & (np.abs(nor[..., 1]) > .6); stamp(col, s & front, x - .35, z - .36, 1.3, .26, mask_text(t, 1.3, .26, 200), (.78, .76, .70), .85); stamp(col, s & ~front, 1.65 - x, z - .36, 1.3, .26, mask_text(t, 1.3, .26, 200), (.78, .76, .70), .85)
-    # fughe e rivetti
+    # joints and rivets
     w = is_('wall', 'ceil', 'plinth', 'gate'); a = np.where(np.abs(nor[..., 2]) > .6, y, z)
     L = np.maximum(mb.lines(x, .5, .25, .007) * prt('wA', 'wB', 'wD', 'wG', 'ceil', 'gate'), mb.lines(a, .40, .16, .007)); col[w] *= (1 - .4 * L)[w][:, None]
     rv = (np.abs((x * 12.5) % 1 - .5) < .16) & (np.abs((a - .16) % .40 - .035) < .010); col[w & rv] *= .6
-    if var == 'b':                                 # fortezza: metallo bruno, piu' vecchio
+    if var == 'b':                                 # fortress: brown metal, older
         k = is_('wall', 'gate', 'ceil', 'plinth', 'beam', 'truss', 'jamb'); col[k] *= np.array((1.02, .84, .74), np.float32); col[is_('orange')] = (.42, .07, .05)
         rust = np.clip((n1 * .7 + n3 * .5 - .58) * 4, 0, 1) * .55; col[k] += ((np.array((.24, .10, .04)) - col[k]) * rust[k][:, None])
     dirt = np.clip((n1 - .40) * 1.5 + (.6 - z) * .35, 0, .6); drip = np.clip(mb.noise(np.stack([gpos[..., 0] * 7, y * .5, z * .30], -1), 4, 9) - .52, 0, 1) * 1.3 * (np.abs(nor[..., 2]) < .5)
@@ -185,7 +185,7 @@ def paint(P0, pos, nor, mid, names, part, var):
 
 
 def sky(name, var):
-    """oltre il portellone: notte sulla citta' (STAR Institute) o spazio con il pianeta (fortezza)"""
+    """beyond the gate: night over the city (STAR Institute) or space with the planet (fortress)"""
     W, Hh = 2048, 768; rng = np.random.default_rng(5); yy, xx = np.mgrid[0:Hh, 0:W].astype(np.float32); v = 1 - yy / Hh
     a = np.zeros((Hh, W, 3), np.float32)
     a += (np.array((.012, .018, .045)) * (1 + 0 * v)[..., None])
@@ -210,7 +210,7 @@ def sky(name, var):
         d = np.hypot(xx - 620, yy - 900); r = 620; ins = np.clip((r - d) / 2, 0, 1); nx, ny = (xx - 620) / r, (yy - 900) / r; nz = np.sqrt(np.clip(1 - nx ** 2 - ny ** 2, 0, 1)); lit = np.clip(nx * .55 - ny * .62 + nz * .45, 0.02, 1)
         c = mb.noise(np.stack([xx / 120 + n * 2, yy / 45, xx * 0], -1), 1, 12); cl = np.clip((c - .48) * 4, 0, 1)[..., None]; pl = np.array((.10, .22, .42)) * (1 - cl) + np.array((.82, .84, .86)) * cl
         a = a * (1 - ins[..., None]) + pl * lit[..., None] * ins[..., None]; a += (np.exp(-np.abs(d - r) / 16) * np.clip(lit + .25, 0, 1))[..., None] * np.array((.15, .35, .70))
-        # campo di forza che tiene l'aria nella baia: velo azzurro con righe e onde
+        # force field that keeps the air in the bay: blue veil with lines and waves
         ln = np.clip(1 - np.abs((yy % 24) - 12) / 1.6, 0, 1) * .10 + np.clip(1 - np.abs((xx % 96) - 48) / 1.4, 0, 1) * .05
         wv = np.clip(np.sin(yy / 38 + np.sin(xx / 150) * 2.2), 0, 1) ** 5 * .07
         a += (ln + wv + .025)[..., None] * np.array((.20, .75, 1.0))
@@ -218,7 +218,7 @@ def sky(name, var):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--samples', type=int, default=64); ap.add_argument('--size', type=int, default=2048); ap.add_argument('--sky', action='store_true', help='solo i panorami'); a = ap.parse_args(); size = a.size
+    ap = argparse.ArgumentParser(); ap.add_argument('--samples', type=int, default=64); ap.add_argument('--size', type=int, default=2048); ap.add_argument('--sky', action='store_true', help='landscapes only'); a = ap.parse_args(); size = a.size
     sky('mesh_sky_a', 'a'); sky('mesh_sky_b', 'b')
     if a.sky: return
     ship.BEVEL = 0.0
@@ -228,7 +228,7 @@ def main():
         for o in set(bpy.context.scene.objects) - before: o.location.x += i * STEP
     bpy.context.view_layer.update()
     P, Nn, I, names = mb.gather(); part = np.floor((P[:, :, 0].mean(1) + 2.0) / STEP).astype(int)
-    print(len(P), 'triangoli', {n: int((part == i).sum()) for i, n in enumerate(PARTS)})
+    print(len(P), 'triangles', {n: int((part == i).sum()) for i, n in enumerate(PARTS)})
     sc = bpy.context.scene; w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.60, .70, .90, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .30
 
     def area(x, y, z, s, p, rot=(0, 0, 0), c=(1, .95, .86)):
@@ -256,7 +256,7 @@ def main():
         mb.save_png('mesh_hangar_' + var, mb.fill_edges(np.clip(rgb + e * (1 - .3 * rgb), 0, 1), mid >= 0))
     P[:, :, 0] -= part[:, None] * STEP
     os.makedirs(mb.DATA, exist_ok=True); np.savez_compressed(os.path.join(mb.DATA, 'hangar.npz'), **{q + n: v[part == i] for i, n in enumerate(PARTS) for q, v in (('P_', P), ('uv_', uv))})
-    print('PEZZI HANGAR OK')
+    print('HANGAR PIECES OK')
 
 
 if __name__ == '__main__':

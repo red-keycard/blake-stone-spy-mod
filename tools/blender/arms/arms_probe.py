@@ -11,7 +11,7 @@ def r(v): return tuple(round(x,3) for x in v)
 for s in 'RL':
     pc = sum([W(f'DEF-palm.0{i}.{s}') for i in range(1,5)]+[W(f'DEF-f_{f}.01.{s}') for f in ('index','middle','ring','pinky')], mathutils.Vector())/8
     print(s,'palm',r(pc),'hand',r(W(f'DEF-hand.{s}')),'idx1',r(W(f'DEF-f_index.01.{s}')),'idx3t',r(W(f'DEF-f_index.03.{s}',True)),'pinky1',r(W(f'DEF-f_pinky.01.{s}')),'thumb3t',r(W(f'DEF-thumb.03.{s}',True)), 'shoulder', r(W(f'DEF-upper_arm.{s}')))
-# braccia dell'animazione: frame Fire e Idle per GunAnchor
+# arms of the animation: Fire and Idle frames for GunAnchor
 for s in 'RL':
     m = (rig.matrix_world @ rig.pose.bones[f'DEF-hand.{s}'].matrix).to_3x3()
     print(s, 'X', r(m.col[0]), 'Y', r(m.col[1]), 'Z', r(m.col[2]))

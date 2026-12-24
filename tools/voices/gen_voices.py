@@ -1,4 +1,4 @@
-"""Voci per gli informatori e gli scienziati (TTS Kokoro, offline)."""
+"""Voices for the informants and scientists (Kokoro TTS, offline)."""
 import json, os, re, subprocess, sys
 import numpy as np
 from kokoro_onnx import Kokoro
@@ -58,4 +58,4 @@ for i, m in enumerate(msgs):
     os.remove(raw)
     index.append(f'{name}\t{m["kind"]}\t{voice}\t{text}')
     print(name, voice, text)
-open(os.path.join(OUT, 'INDICE.txt'), 'w').write('\n'.join(index) + '\n')
+open(os.path.join(OUT, 'INDEX.txt'), 'w').write('\n'.join(index) + '\n')

@@ -455,7 +455,7 @@ bool US_LineInput(
 			}
 		}
 
-		// [mod] il menu HD mostra il nome mentre lo si scrive
+		// [mod] the HD menu shows the name while it is typed
 		if (bstone_mod::menu_view().is_typing && bstone_mod::menu_view().typing != s)
 		{
 			bstone_mod::menu_view().typing = s;

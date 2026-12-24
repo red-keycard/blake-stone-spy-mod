@@ -4468,7 +4468,7 @@ statetype* states_list[] = {
 	&s_terrot_die5,
 	&s_player,
 	&s_attack,
-	&s_mod_actor, // [mod] in fondo: gli indici dei vecchi salvataggi non cambiano
+	&s_mod_actor, // [mod] at the end: the indices of old saves do not change
 	nullptr,
 };
 
@@ -7922,7 +7922,7 @@ void NewGame(
 	std::int16_t difficulty,
 	std::int16_t episode)
 {
-	bstone_mod::on_new_game(); // [mod] crediti e armi del mod azzerati
+	bstone_mod::on_new_game(); // [mod] mod credits and weapons reset
 
 	const auto& assets_info = get_assets_info();
 
@@ -7948,7 +7948,7 @@ void NewGame(
 	gamestate.episode = episode;
 	gamestate.mapon = (assets_info.is_ps() ? 0 : 1);
 	gamestate.mapon = static_cast<std::int16_t>(bstone_mod::get_start_level(episode, gamestate.mapon)); // [mod]
-	bstone_mod::equip_for_start_floor(); // [mod] piano scelto dal menu: armi adatte
+	bstone_mod::equip_for_start_floor(); // [mod] floor chosen from the menu: suitable weapons
 
 	old_gamestate = gamestate;
 
@@ -9198,7 +9198,7 @@ bool LoadTheGame(
 
 	if (is_succeed)
 	{
-		bstone_mod::load_state(file_name + ".mod"); // [mod] crediti, armi e munizioni del mod
+		bstone_mod::load_state(file_name + ".mod"); // [mod] credits, weapons and ammo of the mod
 	}
 
 	return is_succeed;
@@ -9913,7 +9913,7 @@ void DemoLoop()
 			VW_FadeOut();
 		}
 
-		// [mod] prova: avvio diretto di una missione (BSTONE_MOD_AUTOSTART=episodio)
+		// [mod] test: direct start of a mission (BSTONE_MOD_AUTOSTART=episode)
 		if (const auto* autostart = SDL_getenv("BSTONE_MOD_AUTOSTART"))
 		{
 			static auto autostart_done = false;
@@ -11178,7 +11178,7 @@ void gp_is_ceiling_solid(bool is_enable)
 
 bool gp_no_shading() noexcept
 {
-	// [mod] nelle zone buie l'ombreggiatura serve sempre (senza toccare l'opzione salvata)
+	// [mod] dark areas always need shading (without touching the saved option)
 	bstone_mod::set_shading_option(!gp_no_shading_cvar.get_bool());
 	return gp_no_shading_cvar.get_bool() && !bstone_mod::force_shading();
 }
@@ -11268,7 +11268,7 @@ void gp_no_fade_in_or_out(bool is_enable)
 	gp_no_fade_in_or_out_cvar.set_bool(is_enable);
 }
 
-// [mod] tutti i piani sceglibili dal menu, anche quelli mai giocati
+// [mod] every floor can be chosen from the menu, even those never played
 bool gp_all_floors() noexcept
 {
 	return gp_all_floors_cvar.get_bool();

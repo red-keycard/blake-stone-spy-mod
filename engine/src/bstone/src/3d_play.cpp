@@ -328,7 +328,7 @@ const int RUNMOVE = 70;
 void cycle_weapon(
 	const int direction)
 {
-	// [mod] il ciclo comprende anche coltello, balestra e granate
+	// [mod] the cycle includes knife, crossbow and grenades
 	if (bstone_mod::mod_weapons_available())
 	{
 		int sequence[16];
@@ -1813,10 +1813,10 @@ void UpdatePaletteShifts()
 		red = 0;
 	}
 
-	// [mod] sirena rossa nelle zone buie
+	// [mod] red siren in dark areas
 	red = std::max(red, bstone_mod::siren_red_level(NUMREDSHIFTS));
 
-	// [mod] lampi del temporale (Piano 0)
+	// [mod] lightning of the storm (Floor 0)
 	const auto lightning = bstone_mod::lightning_level();
 
 	if (vid_is_hw())
@@ -1849,7 +1849,7 @@ void UpdatePaletteShifts()
 
 		if (red > 0)
 		{
-			const auto alpha = static_cast<std::uint8_t>((0x9C * red) / NUMREDSHIFTS); // [mod] il rosso non copre mai tutto lo schermo
+			const auto alpha = static_cast<std::uint8_t>((0x9C * red) / NUMREDSHIFTS); // [mod] red never covers the whole screen
 
 			palette_shift_info_.is_damage_shifted_ = true;
 

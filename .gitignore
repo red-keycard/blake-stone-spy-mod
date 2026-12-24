@@ -1,4 +1,4 @@
-# Dati originali del gioco (Steam/GOG): MAI nel repository
+# Original game data (Steam/GOG): NEVER in the repository
 *.BS1
 *.BS6
 *.bs1
@@ -21,7 +21,7 @@ VGAHEAD.*
 VSWAP.*
 gamedata/
 
-# Compilazione e prove
+# Build and tests
 build/
 engine/build/
 __pycache__/
@@ -30,9 +30,9 @@ out/
 shots/
 *.log
 
-# anteprime generate dai generatori di mappe
+# previews made by the map generators
 mod/bstone_mod/preview/
 
-# Build del gioco dentro il sandbox (cache CMake con percorsi diversi dal PC)
+# Game build inside the sandbox (CMake cache with other paths)
 build-sandbox/
 assets/raw/

@@ -1,10 +1,10 @@
-"""Texture dei livelli della mod: muri (64x64, palette del gioco) e pavimenti/soffitti HD (256x256 PNG).
+"""Textures of the mod levels: walls (64x64, game palette) and HD floors/ceilings (256x256 PNG).
 
-Uso: python3 tools/artgen/gen_level_textures.py [--sheet FILE.png]
-- Muri: mod/bstone_mod/maps/map_<livello>_walls/page_<p>.raw, con p = (codice muro - 1) * 2 e +1 (lato in ombra).
-  Valgono solo in quel livello: il motore ripristina le pagine originali quando si cambia piano.
-- Pavimenti e soffitti: mod/bstone_mod/hd/fl_*.png, usati come decalcomanie (write_lines(..., "decals", ...)).
-Tutto e' disegnato qui: nessun file esterno, nessuna grafica del gioco originale.
+Usage: python3 tools/artgen/gen_level_textures.py [--sheet FILE.png]
+- Walls: mod/bstone_mod/maps/map_<level>_walls/page_<p>.raw, with p = (wall code - 1) * 2 and +1 (shaded side).
+  Valid only in that level: the engine restores the original pages when the floor changes.
+- Floors and ceilings: mod/bstone_mod/hd/fl_*.png, used as decals (write_lines(..., "decals", ...)).
+Everything is drawn here: no external file, no artwork of the original game.
 """
 import os
 import sys
@@ -17,21 +17,21 @@ import paths  # noqa: E402
 from sdf2 import palette, quantize  # noqa: E402
 
 OUT = paths.MOD
-Q = 4                      # si disegna a 256 e si riduce a 64
+Q = 4                      # drawn at 256 and reduced to 64
 rng = np.random.default_rng(2612)
 
-# codici muro usati dai livelli nuovi (liberi: non sono interruttori, distributori o ascensori)
+# wall codes used by the new levels (free: not switches, dispensers or elevators)
 W = dict(
     # metro (41)
     TRAIN_SIDE=46, TRAIN_WIN=48, TRAIN_DOOR=50, TRAIN_NOSE=52, TILE=62, TILE_SIGN=56, POSTER=59,
     # cargo (71)
     PORTHOLE=10, BULK=1, BULK2=2, ENGINE=16, CREW=42, HAZ=33, BRIDGE=26, CARGOBOX=34,
-    # scafo (86)
+    # hull (86)
     HULL=1, HULL2=2, HULLWIN=10, SPACE=9, PANEL=16, LOCKDOOR=33,
     # villa (87, 88, 89)
     HEDGE=3, VFACADE=4, VWINDOW=5, VDOOR=6, SEA=9, ROCKW=54, GRATE=20, VAULT=7, VAULT2=8, WOODP=42, PAINT1=43, PAINT2=44, BOOKS=52,
     DAMASK=1, DAMASK2=2, FIREPL=34, MARBLEW=16, CURTAIN=10, PARAPET=46, NIGHTSEA=48, SKYLIGHT=59, KITCHEN=62,
-    # ascensori della villa
+    # villa elevators
     ELEV_SIGN=50, ELEV_SIDE=22, ELEV_CAB=26, ELEV_PANEL=56, ELEV_DOOR=60,
 )
 
@@ -56,7 +56,7 @@ def vshade(im, top=1.12, bot=0.8):
 
 
 def R(d, x0, y0, x1, y1, c, hi=None, lo=None, w=1):
-    """rettangolo in pixel del gioco (0..64) con bordo chiaro e scuro"""
+    """rectangle in game pixels (0..64) with light and dark edges"""
     d.rectangle([x0 * Q, y0 * Q, x1 * Q - 1, y1 * Q - 1], fill=c)
     if hi:
         d.rectangle([x0 * Q, y0 * Q, x1 * Q - 1, (y0 + w) * Q - 1], fill=hi)
@@ -104,7 +104,7 @@ def train(kind):
         R(d, 6, 10, 58, 34, (24, 36, 46), (90, 96, 104), (200, 204, 210)); R(d, 31, 10, 33, 34, (120, 126, 134)); R(d, 14, 2, 50, 8, (18, 18, 20)); text(d, 'M3', 32, 5.2, 5, (240, 150, 40))
         for x in (10, 54): El(d, x, 51, 4, (60, 62, 68)); El(d, x, 51, 2.8, (232, 220, 170))
     im = grain(im, 4)
-    # ruggine e sporco che colano
+    # dripping rust and dirt
     d = ImageDraw.Draw(im, 'RGBA')
     for _ in range(16):
         x = rng.integers(0, 256); y = rng.integers(20, 180); d.line([x, y, x + rng.integers(-3, 4), y + rng.integers(20, 90)], fill=(70, 38, 20, 90), width=int(rng.integers(2, 6)))
@@ -130,7 +130,7 @@ def tiles(kind='plain'):
     return vshade(im, 1.0, .72)
 
 
-# ------------------------------------------------------------------ cargo e scafo
+# ------------------------------------------------------------------ cargo ship and hull
 def bulkhead(v=0):
     im, d = blank((72, 82, 96))
     R(d, 0, 0, 64, 64, (76, 88, 104)); R(d, 0, 0, 64, 5, (54, 60, 70), (120, 130, 144)); R(d, 0, 57, 64, 64, (40, 44, 52), (96, 104, 116))
@@ -281,9 +281,9 @@ def wood(kind='plain'):
         for x in (4, 36): R(d, x, 9, x + 24, 37, (82, 40, 16), (46, 20, 8), (140, 82, 44))
     if kind in ('p1', 'p2'):
         R(d, 8, 7, 56, 39, (196, 150, 54), (244, 210, 116), (110, 76, 20), 2)
-        if kind == 'p1':   # marina al tramonto
+        if kind == 'p1':   # seascape at sunset
             R(d, 11, 10, 53, 24, (222, 140, 84)); R(d, 11, 24, 53, 36, (44, 74, 100)); El(d, 32, 22, 4, (252, 226, 150)); d.polygon([(20 * Q, 30 * Q), (30 * Q, 14 * Q), (30 * Q, 30 * Q)], fill=(238, 230, 210)); d.polygon([(31 * Q, 30 * Q), (31 * Q, 17 * Q), (38 * Q, 30 * Q)], fill=(220, 208, 184)); R(d, 18, 30, 40, 32.5, (70, 34, 16))
-        else:              # natura morta
+        else:              # still life
             R(d, 11, 10, 53, 36, (36, 26, 22)); R(d, 11, 28, 53, 36, (108, 74, 44)); El(d, 26, 25, 5, (170, 40, 28)); El(d, 34, 26, 4.4, (206, 150, 44)); El(d, 40, 24, 3, (84, 110, 40)); R(d, 43, 14, 47, 29, (44, 74, 50)); R(d, 44, 11, 46, 15, (44, 74, 50))
     if kind == 'books':
         R(d, 2, 4, 62, 60, (40, 18, 8))
@@ -345,7 +345,7 @@ def skylight():
 
 
 def elevator(kind):
-    """ascensore della villa: ottone e acciaio, insegna accesa. kind: side, sign, door, cab, panel"""
+    """villa elevator: brass and steel, lit sign. kind: side, sign, door, cab, panel"""
     gold, gh, gl = (190, 146, 58), (246, 214, 128), (104, 74, 22)
     if kind in ('cab', 'panel'):
         im, d = blank((150, 156, 166)); [R(d, x, 0, x + 15, 64, (156, 162, 172), (206, 212, 220), (96, 100, 110)) for x in (0.5, 16.5, 32.5, 48.5)]
@@ -364,11 +364,11 @@ def elevator(kind):
     return vshade(grain(im, 3), 1.05, .84)
 
 
-# livello -> {codice muro: immagine}
+# level -> {wall code: image}
 def level_walls():
     v = {W['HEDGE']: hedge(), W['VFACADE']: facade(), W['VWINDOW']: facade('window'), W['VDOOR']: facade('door'), W['SEA']: sea(), W['NIGHTSEA']: sea(True), W['ROCKW']: rock(), W['GRATE']: grate(), W['VAULT']: vault(), W['VAULT2']: vault(1)}
     h = {W['WOODP']: wood(), W['PAINT1']: wood('p1'), W['PAINT2']: wood('p2'), W['BOOKS']: wood('books'), W['DAMASK']: damask(), W['DAMASK2']: damask(1), W['FIREPL']: wood('fire'), W['MARBLEW']: marblew(), W['CURTAIN']: curtain(), W['KITCHEN']: kitchen(), W['VAULT']: vault(), W['VAULT2']: vault(1)}
-    keep = rng.bit_generator.state           # cosi' le texture gia' approvate restano identiche
+    keep = rng.bit_generator.state           # so the textures already approved stay identical
     e = {W['ELEV_' + k.upper()]: elevator(k) for k in ('sign', 'side', 'cab', 'panel', 'door')}
     hg = {W['BULK']: bulkhead(0), W['BULK2']: bulkhead(1), W['ENGINE']: engine(), W['CREW']: crew(), W['HAZ']: hazard('door'), W['BRIDGE']: bridge(), W['CARGOBOX']: cargobox()}
     ff = {2: hullplate(0), 4: hullplate(1), W['PORTHOLE']: porthole(True), W['ENGINE']: engine(), W['CREW']: crew(), W['HAZ']: hazard('pod'), W['BRIDGE']: bridge(), 52: cargobox()}
@@ -383,7 +383,7 @@ def level_walls():
     }
 
 
-# ------------------------------------------------------------------ pavimenti e soffitti (HD, 256x256)
+# ------------------------------------------------------------------ floors and ceilings (HD, 256x256)
 def tile_noise(c, amt, blur=0):
     n = rng.normal(0, amt, (256, 256)); 
     if blur: k = np.fft.fftfreq(256); f = np.exp(-(k[:, None] ** 2 + k[None] ** 2) * (blur * 6.28) ** 2 / 2); n = np.real(np.fft.ifft2(np.fft.fft2(n) * f)); n *= amt / max(1e-6, n.std())
@@ -442,7 +442,7 @@ def floors():
 
 
 def puddle(seed):
-    """pozzanghera: bordo irregolare, acqua scura che riflette la luce"""
+    """puddle: irregular edge, dark water reflecting the light"""
     r = np.random.default_rng(seed); yy, xx = np.mgrid[0:256, 0:256]; f = np.zeros((256, 256))
     for _ in range(9): x, y = r.normal(128, 34, 2); s = r.uniform(20, 42); f += np.exp(-(((xx - x) / s) ** 2 + ((yy - y) / (s * .8)) ** 2))
     f -= np.clip((np.maximum(abs(xx - 128), abs(yy - 128)) - 96) / 30, 0, 9); a = np.clip((f - .55) * 7, 0, 1); rim = np.exp(-((f - .66) / .07) ** 2)
@@ -458,11 +458,11 @@ def save_all(sheet=None):
         for f in os.listdir(dst): os.remove(os.path.join(dst, f))
         for code, im in walls.items():
             s = np.asarray(im.resize((64, 64), Image.LANCZOS), float) / 255
-            for k, dim in ((0, 1.0), (1, .80)):       # due facce: una un po' in ombra, come nel gioco
+            for k, dim in ((0, 1.0), (1, .80)):       # two sides: one slightly shaded, as in the game
                 idx = quantize(np.clip(s * dim, 0, 1), np.ones((64, 64)), dither=2.2)
                 with open(os.path.join(dst, f'page_{(code - 1) * 2 + k}.raw'), 'wb') as fh: fh.write(idx.T.astype(np.uint8).tobytes())
                 if k == 0: prev.append((f'{lv}:{code}', Image.fromarray(pal[idx])))
-        if lv == 71:      # pagine degli oblo': il motore ci fa scorrere le stelle
+        if lv == 71:      # porthole pages: the engine scrolls the stars on them
             c = W['PORTHOLE']
             with open(os.path.join(OUT, 'maps', 'map_71_stars.txt'), 'w') as fh: fh.write(f'{(c - 1) * 2} {(c - 1) * 2 + 1}\n')
     for n, a in floors().items():

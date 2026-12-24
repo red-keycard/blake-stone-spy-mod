@@ -1,7 +1,7 @@
-"""Texture del livello 0 (strada davanti allo STAR Institute): facciate 64x64 e pavimenti HD 256x256.
+"""Textures of level 0 (street in front of the STAR Institute): 64x64 facades and 256x256 HD floors.
 
-Uso: python3 tools/artgen/gen_street_textures.py [--sheet FILE.png]
-Scrive solo in maps/map_11_walls (le pagine dell'insegna, 64-75, restano di gen_entrance.py) e hd/fl_st_*.png. Tutto originale.
+Usage: python3 tools/artgen/gen_street_textures.py [--sheet FILE.png]
+Writes only to maps/map_11_walls (the sign pages, 64-75, belong to gen_entrance.py) and hd/fl_st_*.png. All original.
 """
 import os
 import sys
@@ -126,9 +126,9 @@ def floors():
         a = tile_noise((44, 45, 50), 4, 9) + rng.normal(0, 5, (256, 256, 1)); wet = tile_noise((0, 0, 0), 1, 22)
         n = rng.normal(0, 1, (256, 256)); k = np.fft.fftfreq(256); n = np.real(np.fft.ifft2(np.fft.fft2(n) * np.exp(-(k[:, None] ** 2 + k[None] ** 2) * 9000))); n /= n.std(); a = a + np.clip(n - .8, 0, 1.4)[..., None] * np.array([14, 18, 28]); return a
     base = asphalt(); F['asphalt'] = base
-    a = asphalt(); a[242:250, 40:216] = (206, 200, 178) + rng.normal(0, 8, (8, 176, 1)); F['line_ew'] = a                    # mezzeria tratteggiata, bordo sud
+    a = asphalt(); a[242:250, 40:216] = (206, 200, 178) + rng.normal(0, 8, (8, 176, 1)); F['line_ew'] = a                    # dashed centre line, south edge
     a = asphalt(); a[40:216, 124:132] = (206, 200, 178) + rng.normal(0, 8, (176, 8, 1)); F['line_ns'] = a
-    a = asphalt(); a[:, 4:11] = (206, 200, 178); F['bay'] = a                                                               # stallo: riga a ovest
+    a = asphalt(); a[:, 4:11] = (206, 200, 178); F['bay'] = a                                                               # parking bay: line on the west side
     a = asphalt(); [a.__setitem__((slice(16, 240), slice(x, x + 34)), (200, 196, 178) + rng.normal(0, 9, (224, 34, 1))) for x in range(14, 256, 64)]; F['zebra'] = a
     s = tile_noise((104, 102, 98), 5, 4) + rng.normal(0, 4, (256, 256, 1)); s[(yy % 64 < 2) | (xx % 64 < 2)] *= .6; F['sidewalk'] = s
     a = s.copy(); a[222:246] = (142, 140, 134); a[222:225] = (178, 176, 168); a[246:] = (30, 30, 34); F['curb_s'] = a
@@ -155,7 +155,7 @@ def floors():
     a = tile_noise((58, 74, 92), 3, 6); a[(yy % 128 < 4) | (xx % 128 < 4)] = (150, 156, 166); q = np.abs(xx % 128 - 64) + np.abs(yy % 128 - 64); a[q < 26] = (186, 182, 172); a[q < 15] = (24, 34, 50); F['lobby'] = a
     a = tile_noise((176, 180, 186), 2, 5); a[(yy % 128 < 4) | (xx % 128 < 4)] = (110, 114, 122); a[(yy % 128 > 44) & (yy % 128 < 84) & (xx % 128 > 16) & (xx % 128 < 112)] = (250, 246, 226); F['lobbyceil'] = a
     a = tile_noise((84, 86, 92), 4, 5); a[(yy % 64 < 3) | (xx % 64 < 3)] = (52, 52, 58); F['roomfloor'] = a
-    # emblema dello STAR sulla piazza: 4 tessere
+    # STAR emblem on the square: 4 tiles
     big = np.concatenate([np.concatenate([F['granite']] * 2, 1)] * 2, 0).copy(); Y, X = np.mgrid[0:512, 0:512]; r = np.hypot(X - 256, Y - 256); big[(r < 236) & (r > 214)] = (196, 156, 66); big[r <= 214] = (26, 52, 88) + rng.normal(0, 4, (512, 512, 1))[r <= 214]
     im = Image.fromarray(np.clip(big, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im); d.polygon([(256 + (196 if k % 2 == 0 else 80) * np.sin(k * np.pi / 5), 256 - (196 if k % 2 == 0 else 80) * np.cos(k * np.pi / 5)) for k in range(10)], fill=(214, 176, 84)); big = np.asarray(im, float)
     for j in range(2):
@@ -178,7 +178,7 @@ def save_all(sheet=None):
         n = 13; sh = Image.new('RGB', (n * 134, (len(prev) + n - 1) // n * 148), (30, 30, 30)); d = ImageDraw.Draw(sh)
         for i, (nm, im) in enumerate(prev): sh.paste(im.resize((130, 130), Image.NEAREST if im.width < 100 else Image.LANCZOS), (i % n * 134, i // n * 148)); d.text((i % n * 134, i // n * 148 + 132), nm, fill=(255, 255, 0))
         sh.save(sheet)
-    print('TEXTURE STRADA OK')
+    print('STREET TEXTURES OK')
 
 
 if __name__ == '__main__':

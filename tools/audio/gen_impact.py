@@ -5,7 +5,7 @@ from gen_sfx import *
 def impact(seed, ric):
     r=np.random.default_rng(seed)
     s=0.5; t=t_axis(s)
-    # colpo secco su cemento/metallo + detriti
+    # dry hit on concrete/metal + debris
     crack=bp(noise(0.05),1500,9000)*np.exp(-t_axis(0.05)/0.006)*1.4
     thud=lp(noise(0.12),700)*np.exp(-t_axis(0.12)/0.025)*1.2
     deb=np.zeros(int(SR*s))

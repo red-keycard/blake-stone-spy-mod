@@ -231,7 +231,7 @@ void initialize_static_info_constants()
 		{-1, dressing}, // terminator
 	};
 
-	bstone_mod::append_static_infos(statinfo); // [mod] oggetti di strada
+	bstone_mod::append_static_infos(statinfo); // [mod] street objects
 }
 
 void InitStaticList()
@@ -1235,7 +1235,7 @@ void OperateDoor(
 	{
 		if (!(gamestate.numkeys[lock - kt_red]))
 		{
-			if (!bstone_mod::play_effect("door_locked")) // [mod] porta che sbatte
+			if (!bstone_mod::play_effect("door_locked")) // [mod] swinging door
 			{
 				sd_play_player_no_way_sound(NOWAYSND);
 			}

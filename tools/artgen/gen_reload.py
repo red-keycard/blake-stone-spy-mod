@@ -1,4 +1,4 @@
-"""Grafica per le ricariche: sprite <arma>_nomag, <arma>_mag e gfx/reload.txt (posizioni)."""
+"""Artwork for the reloads: sprites <weapon>_nomag, <weapon>_mag and gfx/reload.txt (positions)."""
 import math
 import os
 import sys
@@ -31,7 +31,7 @@ def crop_save(rgb, a, base, name):
 
 
 def shell_shapes():
-    """Cartuccia del fucile a pompa davanti alla finestra di caricamento."""
+    """Pump shotgun shell in front of the loading port."""
     s = []
     y = g.Y0
     s.append(S(lambda p: __import__('sdf_render').sd_cyl_z(p @ rot_x(math.pi / 2).T, 0.7, -1.2, 2.6), (200, 40, 36), 0.4, 20, pos=(0, y - 4.4, 30.0)))
@@ -47,7 +47,7 @@ LOWER = float(os.environ.get('LOWER', -3.0))
 SHIFT = float(os.environ.get('SHIFT', 1.5))
 
 
-POSE = {  # rollio, inclinazione, abbassamento, spostamento a destra, avanti
+POSE = {  # roll, pitch, lowering, shift to the right, forward
     'sfp': (0.55, 0.05, -8.0, 1.0, 4.0),
     'pdu': (0.6, 0.10, -6.0, 1.5, 0.0),
     'ion': (0.75, 0.12, -4.0, 1.5, 0.0),
@@ -58,7 +58,7 @@ CUR = None
 
 
 def tilt_pose(shapes):
-    """Arma inclinata di lato e un po' abbassata: si vede il pozzetto del caricatore."""
+    """Weapon tilted sideways and slightly lowered: the magazine well is visible."""
     roll, tilt, lower, shift, fwd = POSE.get(CUR, (ROLL, TILT, LOWER, SHIFT, 0.0))
     R = rot_x(-tilt) @ rot_z(-roll)
     piv = np.array([0.0, g.Y0 - 2.0, 30.0])
@@ -74,7 +74,7 @@ def reload_assets(prefix, scene_fn, extra=None):
     shapes = scene_fn(0.0)
     if extra is not None:
         shapes = shapes + extra()
-    # solo la mano destra: la sinistra e' fuori campo a prendere il caricatore nuovo
+    # right hand only: the left is out of view taking the new magazine
     shapes = [sh for sh in shapes if getattr(sh, 'marker', None) != 'left']
     for sh in shapes:
         if getattr(sh, 'marker', None) == 'right':
@@ -82,19 +82,19 @@ def reload_assets(prefix, scene_fn, extra=None):
     shapes = place(tilt_pose(shapes))
     mags = [sh for sh in shapes if getattr(sh, 'mag', False)]
     nomag = [sh for sh in shapes if not getattr(sh, 'mag', False)]
-    # arma senza caricatore (con le braccia)
+    # weapon without magazine (with the arms)
     rgb, a, base = g.render_with_arms(nomag, prefix + '_nomag')
     crop_save(rgb, a, base, prefix + '_nomag')
     rgb2, a2, base2 = g.render_with_arms(shapes, prefix + '_tilt')
     crop_save(rgb2, a2, base2, prefix + '_tilt')
-    # profondita' di arma + braccia per sapere quale parte del caricatore si vede
+    # depth of weapon + arms to know which part of the magazine is visible
     geo = [sh for sh in nomag if not hasattr(sh, 'marker')]
     _, _, t_geo, _ = render_view(geo, 0, 0, W, H, ss=SS, pitch=g.CAM_PITCH, vw=W, vh=H, hfov=g.CAM_FOV, raw=True)
     dpath = f'/tmp/arms_{prefix}_nomag_depth.npy'
     t_arms = np.load(dpath) if os.path.exists(dpath) else np.full_like(t_geo, np.inf)
     col, hit, t_mag, bm = render_view(mags, 0, 0, W, H, ss=SS, pitch=g.CAM_PITCH, vw=W, vh=H, hfov=g.CAM_FOV, raw=True)
     vis = hit & (t_mag < np.minimum(t_geo, t_arms))
-    # riduzione
+    # reduction
     c4 = col.reshape(H, SS, W, SS, 3)
     a4 = hit.astype(float).reshape(H, SS, W, SS)
     am = a4.mean(axis=(1, 3))
@@ -108,13 +108,13 @@ def reload_assets(prefix, scene_fn, extra=None):
     save_bsm(idx, os.path.join(g.OUT_DIR, prefix + '_mag'))
     vis_rows = np.nonzero(vis.any(axis=1))[0]
     top_vis = (vis_rows.min() // SS) if len(vis_rows) else r1
-    # direzione di inserimento: asse lungo del caricatore proiettato sullo schermo (verso il basso)
+    # insertion direction: long axis of the magazine projected on the screen (downwards)
     from sdf2 import project
     m0 = mags[0]
     ax = m0.rot @ np.array([0.0, -1.0, 0.0])
     p0 = project(m0.pos, g.CAM_PITCH)
     p1 = project(m0.pos + ax * 4.0, g.CAM_PITCH)
-    # project() usa la telecamera del gioco: riscala alla telecamera delle armi
+    # project() uses the game camera: rescale to the weapon camera
     d = np.array([p1[0] - p0[0], p1[1] - p0[1]])
     d = d / max(1e-6, np.linalg.norm(d))
     if d[1] < 0:
@@ -142,7 +142,7 @@ if __name__ == '__main__':
             else:
                 lines[nm] = reload_assets(nm, getattr(g, nm))
         except Exception as e:
-            print('ERRORE', nm, e, flush=True)
+            print('ERROR', nm, e, flush=True)
         with open(path, 'w') as f:
             f.writelines(lines.values())
     with open(path, 'w') as f:

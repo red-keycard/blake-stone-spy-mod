@@ -2836,8 +2836,8 @@ std::uint16_t UpdateBarrierTable(
 		}
 	}
 
-	// [mod] tabella piena (salvataggi fatti prima della correzione del cambio missione):
-	// invece di bloccare il gioco si riparte da una tabella pulita per questo piano.
+	// [mod] table full (saves made before the mission change fix):
+	// instead of stopping the game, this floor starts again with a clean table.
 	for (int i = 0; i < max_switches; ++i)
 	{
 		auto& barrier = gamestate.barrier_table[group_offset + i];
@@ -4634,7 +4634,7 @@ void T_Stand(
 		return;
 	}
 
-	// [mod] scienziato fermo: ti chiama e ti parla quando sei vicino
+	// [mod] idle scientist: calls you and talks when you are near
 	if (ob->obclass == gen_scientistobj)
 	{
 		auto tx = 0;
@@ -4642,7 +4642,7 @@ void T_Stand(
 		bstone_mod::scientist_behavior(ob, tx, ty, true);
 	}
 
-	// [mod] stealth: la guardia ferma si gira verso cio' che ha notato
+	// [mod] stealth: the idle guard turns towards what it noticed
 	if (bstone_mod::stealth_guard(ob))
 	{
 		auto tx = 0;
@@ -4653,7 +4653,7 @@ void T_Stand(
 
 void mod_select_dir_toward(objtype* ob, int target_tx, int target_ty);
 
-// [mod] stealth: passo di ispezione verso una casella (cammina senza sparare); false = arrivata o bloccata
+// [mod] stealth: one inspection step towards a tile (walks without shooting); false = arrived or blocked
 bool mod_investigate_move(
 	objtype* ob,
 	int target_tx,
@@ -4708,7 +4708,7 @@ bool mod_investigate_move(
 
 		if (ob->dir == nodir)
 		{
-			// bloccato al centro della casella: nessun tratto residuo da percorrere
+			// stuck at the tile centre: no distance left to walk
 			ob->distance = 0.0;
 			return false;
 		}
@@ -5206,7 +5206,7 @@ void T_Path(
 			break;
 	}
 
-	// [mod] scienziati informatori: ti vengono incontro (gli alleati solo se nessuna guardia guarda)
+	// [mod] informant scientists: they walk to you (allies only if no guard is watching)
 	if (ob->obclass == gen_scientistobj)
 	{
 		auto tx = 0;
@@ -5229,7 +5229,7 @@ void T_Path(
 		}
 	}
 
-	// [mod] stealth: ferma a guardare, va a controllare o torna al suo posto
+	// [mod] stealth: stands watching, goes to check or returns to its post
 	if (bstone_mod::stealth_guard(ob))
 	{
 		auto tx = 0;
@@ -5252,7 +5252,7 @@ void T_Path(
 		}
 	}
 
-	// [mod] ronde: pausa agli angoli del percorso o chiacchiera in corso
+	// [mod] patrols: pause at path corners or chat in progress
 	if (bstone_mod::patrol_hold(ob))
 	{
 		return;
@@ -5301,7 +5301,7 @@ void T_Path(
 		ob->y = ob->tiley + 0.5;
 		move -= ob->distance;
 
-		// [mod] ronde: la casella appena raggiunta (SelectPathDir sposta gia' tilex/tiley)
+		// [mod] patrols: the tile just reached (SelectPathDir already moves tilex/tiley)
 		const auto arrived_tx = static_cast<int>(ob->tilex);
 		const auto arrived_ty = static_cast<int>(ob->tiley);
 
@@ -5310,8 +5310,8 @@ void T_Path(
 			return;
 		}
 
-		// [mod] ronde: se la casella raggiunta e' un angolo del percorso, si ferma
-		// qui per qualche secondo prima di ripartire nella direzione gia' scelta
+		// [mod] patrols: if the tile reached is a path corner, the guard stops
+		// here for a few seconds before leaving in the direction already chosen
 		if (bstone_mod::patrol_corner_arrived(ob, arrived_tx, arrived_ty))
 		{
 			return;
@@ -5351,7 +5351,7 @@ void T_Shoot(
 
 	const auto& assets_info = get_assets_info();
 
-	bstone_mod::on_enemy_shot(ob->x, ob->y); // [mod] lampo dello sparo
+	bstone_mod::on_enemy_shot(ob->x, ob->y); // [mod] muzzle light
 
 	switch (ob->obclass)
 	{
@@ -5490,11 +5490,11 @@ void T_Shoot(
 				damage = static_cast<std::int16_t>(US_RndT() >> 4);
 			}
 
-			bstone_mod::enemy_hitscan(ob, damage, true); // [mod] proiettile visibile e schivabile
+			bstone_mod::enemy_hitscan(ob, damage, true); // [mod] visible bullet you can dodge
 		}
 		else
 		{
-			bstone_mod::enemy_hitscan(ob, 0, false); // [mod] colpo a vuoto che sfiora
+			bstone_mod::enemy_hitscan(ob, 0, false); // [mod] missed shot that grazes you
 		}
 
 		switch (ob->obclass)
@@ -6068,12 +6068,12 @@ void SpawnCusExplosion(
 	if (Class == explosionobj || Class == gr_explosionobj || Class == bfg_explosionobj)
 	{
 		auto* const explosion = new_actor;
-		bstone_mod::on_explosion(x, y); // [mod] fumo e luce
+		bstone_mod::on_explosion(x, y); // [mod] smoke and light
 		new_actor = explosion;
 	}
 }
 
-// [mod] scintille e polvere dove un proiettile colpisce un muro (sprite 918-921)
+// [mod] sparks and dust where a bullet hits a wall (sprites 918-921)
 void bstone_mod_spawn_impact(
 	double x,
 	double y)
@@ -6095,7 +6095,7 @@ void bstone_mod_spawn_impact(
 	InitAnim(new_actor, 918, 0, 3, at_ONCE, ad_FWD, 0, 4);
 }
 
-// [mod] animazione generica (particelle) che dura una volta e sparisce
+// [mod] generic animation (particles) that plays once and disappears
 void bstone_mod_spawn_fx(
 	double x,
 	double y,
@@ -6105,10 +6105,10 @@ void bstone_mod_spawn_fx(
 {
 	if (!objfreelist || objfreelist->next == nullptr)
 	{
-		return; // si lasciano sempre posti liberi per i nemici e i proiettili
+		return; // always leave free slots for enemies and projectiles
 	}
 
-	auto* const saved_new_actor = new_actor; // chi ci ha chiamato puo' usare ancora new_actor
+	auto* const saved_new_actor = new_actor; // the caller may still use new_actor
 	nevermark = true;
 	SpawnNewObj(static_cast<std::uint16_t>(x), static_cast<std::uint16_t>(y), &s_ofs_smart_anim);
 	nevermark = false;

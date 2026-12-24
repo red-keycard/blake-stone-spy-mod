@@ -1,4 +1,4 @@
-"""Tracce di combattimento (stesse tonalita' delle musiche d'esplorazione)."""
+"""Combat tracks (same keys as the exploration music)."""
 import sys, os, subprocess
 import numpy as np
 from scipy import signal
@@ -21,18 +21,18 @@ def track(seed, root, bpm=124, bars=16):
         if st >= n: return
         x = x[:n - st] * g
         L[st:st + len(x)] += x * (1 - max(0, pan)); R[st:st + len(x)] += x * (1 + min(0, pan))
-    # progressione minore: i - VI - VII - i  /  i - iv - V - i
+    # minor progression: i - VI - VII - i  /  i - iv - V - i
     prog = [0, -4, -2, 0, 0, 5, 7, 0]
     for b in range(bars):
         r = root + prog[b % 8]
-        # basso in ottavi, accento sui tempi
+        # bass in eighths, accent on the beats
         for k in range(8):
             tt = t_axis(beat / 2 * 0.95)
             note = hz(r + (12 if k in (3, 7) else 0))
             x = signal.sawtooth(2 * np.pi * note * tt) * np.exp(-tt / 0.18)
             x = lp(x, 900)
             add(x, (b * 4 + k / 2) * beat * SR, 0.0, 0.42 if k % 2 == 0 else 0.3)
-        # archi staccato (quinte) in sedicesimi sul 2 e sul 4
+        # staccato strings (fifths) in sixteenths on 2 and 4
         for k in (1, 3):
             for s in range(4):
                 tt = t_axis(beat / 4 * 0.8)
@@ -44,7 +44,7 @@ def track(seed, root, bpm=124, bars=16):
         pad = sum(np.sin(2 * np.pi * hz(r + 12 + iv) * tt + iv) for iv in (0, 3, 7)) * 0.05
         pad *= np.minimum(1, tt / 0.3) * np.minimum(1, (beat * 4 - tt) / 0.3)
         add(pad, b * 4 * beat * SR, 0.0)
-        # batteria: cassa, rullante, tom, charleston
+        # drums: kick, snare, tom, hi-hat
         for k in range(4):
             st = (b * 4 + k) * beat * SR
             tt = t_axis(0.3)

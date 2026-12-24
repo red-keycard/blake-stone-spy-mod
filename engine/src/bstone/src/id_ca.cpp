@@ -720,7 +720,7 @@ try
 		bstone::RlewDecoder::decode(rlew_tag, src_bytes, src_count, dst_words, plane_size);
 	}
 
-	// [mod] livello sostituito da un file del mod (Piano 0)
+	// [mod] level replaced by a mod file (Floor 0)
 	bstone_mod::override_map(mapnum, mapsegs[0].data(), mapsegs[1].data());
 }
 BSTONE_END_FUNC_CATCH_ALL_THROW_NESTED

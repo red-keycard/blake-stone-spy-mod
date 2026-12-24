@@ -1,13 +1,13 @@
 /*
-Mod per BStone: audio moderno (file OGG/WAV esterni), passi, bossoli,
-rigenerazione della salute, armi silenziate.
+BStone mod: modern audio (external OGG/WAV files), footsteps, shell casings,
+health regeneration, silenced weapons.
 
-I file audio vanno nella cartella "bstone_mod" accanto all'eseguibile:
-  bstone_mod/sfx/NNN.ogg        sostituisce il suono di gioco numero NNN
-  bstone_mod/sfx/footstep_N.ogg passi (N = 1, 2, ...)
-  bstone_mod/sfx/casing_N.ogg   bossoli che cadono
-  bstone_mod/music/track_N.ogg  musica di gioco
-Sono accettati anche file .wav.
+Audio files go in the "bstone_mod" folder next to the executable:
+  bstone_mod/sfx/NNN.ogg        replaces game sound number NNN
+  bstone_mod/sfx/footstep_N.ogg footsteps (N = 1, 2, ...)
+  bstone_mod/sfx/casing_N.ogg   falling shell casings
+  bstone_mod/music/track_N.ogg  game music
+.wav files are accepted too.
 */
 
 #include "bstone_mod_file.h"
@@ -40,7 +40,7 @@ Sono accettati anche file .wav.
 #include "id_vh.h"
 #include "id_vl.h"
 
-// stb_vorbis (public domain) per decodificare i file OGG.
+// stb_vorbis (public domain) to decode OGG files.
 #if defined(__GNUC__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wall"
@@ -59,7 +59,7 @@ Sono accettati anche file .wav.
 #if defined(__GNUC__)
 #pragma GCC diagnostic pop
 #endif
-// stb_vorbis definisce macro brevi: le togliamo per non disturbare il resto.
+// stb_vorbis defines short macros: remove them so they do not disturb the rest.
 #undef L
 #undef C
 #undef R
@@ -103,8 +103,8 @@ void hd_hide_until_refresh()
 
 bool hd_overlay_frame()
 {
-	// Mostrato solo se ThreeDRefresh ha girato di recente: ascensore, mappa,
-	// pausa e schermate informative presentano senza ridisegnare la scena.
+	// Shown only if ThreeDRefresh ran recently: elevator, map,
+	// pause and information screens present without redrawing the scene.
 	if (refresh_since_present)
 	{
 		presents_without_refresh = 0;
@@ -119,7 +119,7 @@ bool hd_overlay_frame()
 } // namespace bstone_mod
 
 namespace {
-// In visuale piena la scena 3D occupa tutta l'altezza dello strato 320x200.
+// In full view the 3D scene fills the whole height of the 320x200 layer.
 int mod_view_top_y() { return bstone_mod::fullview_active() ? 0 : ref_3d_view_top_y; }
 int mod_view_bottom_y() { return bstone_mod::fullview_active() ? vga_ref_height - 1 : ref_3d_view_bottom_y; }
 int mod_view_height() { return bstone_mod::fullview_active() ? vga_ref_height : ref_3d_view_height; }
@@ -193,14 +193,14 @@ struct Voice
 	float right_gain = 1.0F;
 	bool is_looping = false;
 	VoiceGroup group = VoiceGroup::scene;
-	int key = -1; // stesso key = sostituisce la voce precedente
+	int key = -1; // same key = replaces the previous entry
 };
 
 SDL_AudioDeviceID audio_device = 0;
 int audio_rate = 44100;
 bool audio_is_ready = false;
 
-std::vector<Voice> voices; // protetto da SDL_LockAudioDevice
+std::vector<Voice> voices; // protected by SDL_LockAudioDevice
 
 std::atomic<float> sfx_gain{1.0F};
 std::atomic<float> music_gain{1.0F};
@@ -210,9 +210,33 @@ std::atomic<bool> is_music_paused{false};
 
 std::string mod_dir;
 bool current_is_mod_level = false;
-double gun_flash = 0.0;          // lampo degli spari (1 = massimo)
+double gun_flash = 0.0;          // muzzle light (1 = maximum)
 
-// luci dinamiche temporanee (lampi degli spari, scintille, esplosioni)
+// flash in front of the muzzle (hd/flash_*.png)
+// (BSTONE_MOD_FLASH_MS makes it longer, for test screenshots)
+const auto muzzle_flash_ms = SDL_getenv("BSTONE_MOD_FLASH_MS") != nullptr ? static_cast<unsigned int>(std::atoi(SDL_getenv("BSTONE_MOD_FLASH_MS"))) : 60U;
+unsigned int muzzle_flash_at = 0;
+bool muzzle_flash_on = false;
+bool muzzle_flash_shown = false; // visible for at least one frame, even on a slow PC
+double muzzle_flash_turn = 0.0;
+int muzzle_flash_shape = 0;
+
+void start_muzzle_flash()
+{
+	if (SDL_getenv("BSTONE_MOD_FIRE_LOG") != nullptr)
+	{
+		std::printf("[mod] shot %u\n", static_cast<unsigned int>(SDL_GetTicks()));
+		std::fflush(stdout);
+	}
+
+	muzzle_flash_at = SDL_GetTicks();
+	muzzle_flash_on = true;
+	muzzle_flash_shown = false;
+	muzzle_flash_turn = (std::rand() % 360) * 3.14159265 / 180.0;
+	muzzle_flash_shape = (muzzle_flash_shape + 1 + (std::rand() % 3)) % 4;
+}
+
+// temporary dynamic lights (muzzle flashes, sparks, explosions)
 struct DynLight
 {
 	double x;
@@ -248,16 +272,16 @@ void update_dyn_lights(double dt)
 	dyn_lights.erase(std::remove_if(dyn_lights.begin(), dyn_lights.end(), [](const DynLight& l) { return l.life <= 0.0; }),
 		dyn_lights.end());
 }
-bool shading_option = true;      // ombreggiatura attiva nelle opzioni del giocatore
+bool shading_option = true;      // shading enabled in the player options
 bool pending_mission_switch = false;
-bool dev_warp_pending = false;   // [mod] area di sviluppo: salto richiesto
+bool dev_warp_pending = false;   // [mod] developer area: jump requested
 int dev_warp_episode = 0;
 int dev_warp_map = 0;
 DevMenuState dev_state;
 bool level_intro_pending = false;
 bool autosave_pending = false;
 double autosave_delay = 0.0;
-int start_transition_theme = -1;   // missione scelta dal menu: si parte col viaggio d'arrivo
+int start_transition_theme = -1;   // mission chosen from the menu: start with the arrival trip
 
 void update_lighting(double dt);
 void compute_dark_areas();
@@ -270,7 +294,7 @@ std::vector<std::string> music_paths;
 std::map<int, SoundPtr> combat_cache;
 constexpr int key_music_explore = 7000;
 constexpr int key_music_combat = 7001;
-double combat_mix = 0.0;          // 0 = esplorazione, 1 = combattimento
+double combat_mix = 0.0;          // 0 = exploration, 1 = combat
 
 std::map<int, SoundPtr> music_cache;
 
@@ -331,7 +355,7 @@ bool file_exists(const std::string& path)
 	return true;
 }
 
-// Ricampiona (lineare) un segnale stereo interleaved a "audio_rate".
+// Resamples (linear) an interleaved stereo signal to "audio_rate".
 SoundPtr make_sound(const float* data, int frames, int channels, int rate)
 {
 	if (data == nullptr || frames <= 0 || channels <= 0 || rate <= 0)
@@ -544,7 +568,7 @@ void audio_callback(void*, Uint8* stream, int length)
 
 	for (auto i = 0; i < frames * 2; ++i)
 	{
-		// Limitatore morbido per evitare distorsioni con tanti suoni insieme.
+		// Soft limiter to avoid distortion when many sounds play together.
 		const auto x = out[i];
 		out[i] = x / (1.0F + std::abs(x) * 0.25F);
 	}
@@ -616,8 +640,8 @@ void play_named(const char* name, float gain = 0.8F, int delay_ms = 0)
 	add_voice(std::move(voice));
 }
 
-// Chiave delle voci delle chiacchiere fra guardie: una sola battuta per volta,
-// e si puo' fermare subito se una delle due guardie viene allertata.
+// Key of the guard chat voices: one line at a time,
+// and it can stop at once if either guard is alerted.
 constexpr int key_patrol_chat = 7002;
 
 void play_named_keyed(const char* name, float gain, int key)
@@ -682,7 +706,7 @@ double step_distance = 0.0;
 bool step_is_left = false;
 
 // ==========================================================================
-// Bossoli (overlay sullo schermo)
+// Shell casings (screen overlay)
 // ==========================================================================
 
 struct Casing
@@ -696,7 +720,7 @@ struct Casing
 };
 
 std::vector<Casing> casings;
-std::vector<int> drawn_pixels; // offset nel buffer UI disegnati al frame precedente
+std::vector<int> drawn_pixels; // offsets in the UI buffer drawn in the previous frame
 
 std::uint8_t color_brass_light = 0;
 std::uint8_t color_brass = 0;
@@ -762,20 +786,20 @@ void erase_previous_overlay()
 }
 
 // ==========================================================================
-// Armi del mod
+// Mod weapons
 // ==========================================================================
 
 struct Sprite
 {
 	int w = 0;
 	int h = 0;
-	std::vector<std::uint8_t> px; // indici palette, 0 = trasparente
+	std::vector<std::uint8_t> px; // palette indices, 0 = transparent
 };
 
 std::map<std::string, Sprite> sprites;
 bool sprites_loaded = false;
 
-// prefisso degli sprite ridisegnati per le armi del gioco
+// prefix of the redrawn sprites for the game weapons
 const char* engine_weapon_prefix(int weapon)
 {
 	switch (weapon)
@@ -839,8 +863,8 @@ const Sprite* get_sprite(const std::string& name)
 	return result;
 }
 
-// Disegna uno sprite con il bordo inferiore a "bottom_y" e centrato in
-// "center_x" (coordinate 320x200). scale = dimensione di un pixel dello sprite.
+// Draws a sprite with its bottom edge at "bottom_y" and centred on
+// "center_x" (320x200 coordinates). scale = size of one sprite pixel.
 void draw_weapon_sprite(const Sprite& sprite, int center_x, int bottom_y, int scale = 1)
 {
 	const auto x0 = center_x - ((sprite.w * scale) / 2);
@@ -880,27 +904,27 @@ enum class ModWeapon
 };
 
 ModWeapon mod_weapon = ModWeapon::none;
-double weapon_time = 0.0;      // tempo dall'inizio dell'attacco (< 0 = a riposo)
+double weapon_time = 0.0;      // time since the attack started (< 0 = idle)
 bool weapon_hit_done = false;
-double draw_progress = 1.0;    // animazione di estrazione (0 -> 1)
+double draw_progress = 1.0;    // draw animation (0 -> 1)
 int crossbow_bolts = 20;
 int grenades = 3;
 
-// armi potenti e potenziamenti (negozio)
+// powerful weapons and upgrades (shop)
 int credits = 0;
-int dossier_mask = 0;          // [mod] pezzi del dossier su Goldfire (un bit per missione)
-int briefed_episode = -1;      // briefing gia' mostrato in questa sessione
+int dossier_mask = 0;          // [mod] pieces of the Goldfire dossier (one bit per mission)
+int briefed_episode = -1;      // briefing already shown in this session
 bool has_shotgun = false;
 bool has_railgun = false;
-bool has_rotary = false;         // cannone rotante di Goldfire: si trova nella villa
-double rotary_spin = 0.0;        // 0 = fermo, 1 = a regime
-double rotary_phase = 0.0;       // giri delle canne, per l'animazione
+bool has_rotary = false;         // Goldfire's rotary cannon: found in the villa
+double rotary_spin = 0.0;        // 0 = still, 1 = full speed
+double rotary_phase = 0.0;       // barrel turns, for the animation
 bool has_big_mag = false;
 bool has_armor = false;
-double rail_beam = 0.0;          // tempo residuo del raggio visibile
+double rail_beam = 0.0;          // time left for the visible beam
 
 // --------------------------------------------------------------------------
-// Caricatore della pistola silenziata (15 colpi, poi cambio caricatore)
+// Magazine of the silenced pistol (15 shots, then a magazine change)
 // --------------------------------------------------------------------------
 
 int pistol_mag_capacity()
@@ -908,13 +932,14 @@ int pistol_mag_capacity()
 	return has_big_mag ? 25 : 15;
 }
 
-constexpr double pistol_reload_duration = 1.45;
+constexpr double pistol_reload_duration = 1.45; // animation times
+constexpr double pistol_reload_speed = 1.7;    // ... played faster: 0.85 s
 int pistol_rounds = 15;
-double pistol_reload_t = -1.0;    // < 0 = non sta ricaricando
+double pistol_reload_t = -1.0;    // < 0 = not reloading
 
-// [mod] arma in alta definizione (visuale piena): fotogramma e spostamento da disegnare nello strato HD
+// [mod] high definition weapon (full view): frame and offset to draw in the HD layer
 std::string hd_gun_frame;
-double hd_gun_dx = 0.0;   // pixel di riferimento (schermo 1920x1080)
+double hd_gun_dx = 0.0;   // reference pixels (1920x1080 screen)
 double hd_gun_dy = 0.0;
 bool hd_gun_active = false;
 bool hd_weapon_ready(const std::string& prefix);
@@ -922,7 +947,7 @@ std::string hd_weapon_frame(const std::string& prefix, bool& is_hidden);
 std::string floor_display_name();
 
 FloorReport floor_report;
-int pistol_reload_events = 0;     // bit: 1 = espulso, 2 = inserito, 4 = carrello
+int pistol_reload_events = 0;     // bits: 1 = ejected, 2 = inserted, 4 = slide
 double empty_mag_y = 0.0;
 double empty_mag_vy = 0.0;
 bool empty_mag_active = false;
@@ -956,18 +981,18 @@ void build_mag_sprites()
 
 				if (y == m->h - 1 || y == m->h - 2)
 				{
-					c = y == m->h - 1 ? dark : light; // fondello
+					c = y == m->h - 1 ? dark : light; // base plate
 				}
 
 				if (y < 2)
 				{
 					if (m == &mag_full)
 					{
-						c = (x >= 2 && x <= 4) ? (y == 0 ? brass_light : brass) : 0; // cartuccia in cima
+						c = (x >= 2 && x <= 4) ? (y == 0 ? brass_light : brass) : 0; // cartridge on top
 					}
 					else
 					{
-						c = (x == 0 || x == m->w - 1) ? mid : 0; // labbra vuote
+						c = (x == 0 || x == m->w - 1) ? mid : 0; // empty lips
 					}
 				}
 
@@ -1021,7 +1046,7 @@ void cancel_pistol_reload()
 	}
 }
 
-// sollevamento della pistola durante il cambio caricatore (pixel, negativo = su)
+// pistol lift during the magazine change (pixels, negative = up)
 int pistol_reload_lift()
 {
 	const auto t = pistol_reload_t;
@@ -1055,7 +1080,7 @@ void update_pistol_reload(double dt)
 		return;
 	}
 
-	// tasto R: ricarica manuale
+	// R key: manual reload
 	static auto was_r_down = false;
 	const auto is_r_down = Keyboard[ScanCode::sc_r] && !Keyboard[ScanCode::sc_backspace];
 
@@ -1082,9 +1107,9 @@ void update_pistol_reload(double dt)
 		return;
 	}
 
-	pistol_reload_t += dt;
+	pistol_reload_t += dt * pistol_reload_speed;
 
-	// niente colpi finche' non ha finito (l'indicatore mostra WAIT)
+	// no shots until it is finished (the indicator shows WAIT)
 	gamestate.weapon_wait = 20;
 
 	if (pistol_reload_t >= 0.22 && (pistol_reload_events & 1) == 0)
@@ -1130,7 +1155,7 @@ void draw_pistol_extras(int pistol_bottom_y)
 
 	if (t >= 0.45 && t < 0.82)
 	{
-		// caricatore pieno che sale nell'impugnatura
+		// full magazine sliding up into the grip
 		const auto k = (t - 0.45) / 0.37;
 		const auto depth = static_cast<int>((1.0 - k) * 34.0);
 		draw_sprite_clipped(mag_full, mag_x, grip_y + mag_full.h + depth - 2, grip_y + 1);
@@ -1138,10 +1163,10 @@ void draw_pistol_extras(int pistol_bottom_y)
 
 	if (bstone_mod::fullview_active())
 	{
-		return; // i colpi li mostra l'interfaccia HD
+		return; // the HD interface shows the shots
 	}
 
-	// colpi rimasti: piccole cartucce in basso a destra
+	// shots left: small cartridges at the bottom right
 	const auto brass = nearest_color(205, 160, 60);
 	const auto brass_light = nearest_color(250, 220, 120);
 	const auto empty = nearest_color(50, 52, 58);
@@ -1162,8 +1187,8 @@ void draw_pistol_extras(int pistol_bottom_y)
 }
 constexpr int max_grenades = 9;
 int ammo_pickups = 0;
-constexpr double grenade_duration = 0.95;
-constexpr double grenade_release_time = 0.36;   // prima si sfila la sicura
+constexpr double grenade_duration = 0.66;
+constexpr double grenade_release_time = 0.36;   // the pin comes out first
 constexpr int crossbow_max_bolts = 40;
 double bob_phase = 0.0;
 double bob_amount = 0.0;
@@ -1171,10 +1196,13 @@ double weapon_sway_x = 0.0;
 double sway_last_angle = 0.0;
 bool weapon_icon_drawn = false;
 
-constexpr double knife_duration = 0.42;
+constexpr double knife_duration = 0.30;
 constexpr double knife_hit_time = 0.12;
-constexpr double crossbow_fired_time = 0.18;
-constexpr double crossbow_reload_time = 1.15;
+constexpr double crossbow_fired_time = 0.14;
+constexpr double crossbow_reload_time = 0.70;
+constexpr double shotgun_speed = 1.5;      // the animation lasts 0.75 s: this gives one shot every 0.5
+constexpr double rail_speed = 1.55;        // da 1,5 a 0,97 s
+constexpr double rotary_rate = 20.0;       // shots per second (was 13)
 
 bool weapon_buttons_pressed(int first, int last)
 {
@@ -1203,7 +1231,7 @@ void select_mod_weapon(ModWeapon weapon)
 
 	if (weapon == ModWeapon::none)
 	{
-		DrawWeapon(); // ridisegna l'icona originale nella barra di stato
+		DrawWeapon(); // redraws the original icon in the status bar
 	}
 	else
 	{
@@ -1221,7 +1249,7 @@ void knife_strike()
 	}
 
 	const auto is_unaware = (target->flags & FL_ATTACKMODE) == 0;
-	// alle spalle e' un colpo letale; in combattimento fa male ma non sempre uccide
+	// from behind it is lethal; in a fight it hurts but does not always kill
 	const auto damage = is_unaware ? 400 : 35 + (US_RndT() % 40);
 	play_named("knife_hit", 0.8F);
 	DamageActor(target, static_cast<std::uint16_t>(damage), player);
@@ -1240,7 +1268,7 @@ void crossbow_shoot()
 	const auto dy = std::abs(target->tiley - player->tiley);
 	const auto distance = dx > dy ? dx : dy;
 
-	// precisa fino a 8 caselle, poi sempre meno
+	// accurate up to 8 tiles, then less and less
 	if (distance > 8 && (US_RndT() % 24) < (distance - 8))
 	{
 		return;
@@ -1251,7 +1279,7 @@ void crossbow_shoot()
 	DamageActor(target, static_cast<std::uint16_t>(damage), player);
 }
 
-// Fucile a impulsi: rosa di colpi, devastante da vicino
+// Pulse shotgun: spread of pellets, devastating at close range
 void shotgun_blast()
 {
 	objtype* targets[8];
@@ -1272,11 +1300,11 @@ void shotgun_blast()
 	bstone_mod_alert_noise();
 }
 
-// Fucile a rotaia: il raggio attraversa tutti i nemici sulla linea di tiro
+// Rail gun: the beam goes through every enemy on the line of fire
 void rotary_shot()
 {
 	objtype* targets[1];
-	// raffica fitta, un po' larga: colpisce il primo nemico vicino al mirino e fa danno pieno anche da lontano
+	// dense, slightly wide burst: hits the first enemy near the sight, full damage at any range
 	const auto count = bstone_mod_find_targets(34.0, 0.42, 0.012, targets, 1);
 
 	if (count > 0)
@@ -1302,21 +1330,21 @@ void rail_shot()
 		DamageActor(targets[i], static_cast<std::uint16_t>(240 + (US_RndT() % 60)), player);
 	}
 
-	on_shot_missed(); // scintille sul muro in fondo
+	on_shot_missed(); // sparks on the far wall
 	bstone_mod_alert_noise();
 }
 
 
-// Font 3x5 per il numero di dardi nella barra di stato.
+// 3x5 font for the number of bolts in the status bar.
 const char* const digit_font[10] = {
 	"111101101101111", "010110010010111", "111001111100111", "111001111001111", "101101111001001",
 	"111100111001111", "111100111101111", "111001010010010", "111101111101111", "111101111001111",
 };
 
 // ==========================================================================
-// Munizioni per arma: ogni arma ha il suo caricatore e la sua riserva.
-// I caricatori si trovano nei livelli (al posto dei vecchi "charge pack")
-// e li lasciano i nemici. La pistola silenziata resta a colpi infiniti.
+// Ammo per weapon: every weapon has its own magazine and reserve.
+// Magazines are found in the levels (in place of the old "charge packs")
+// and dropped by enemies. The silenced pistol keeps infinite shots.
 // ==========================================================================
 
 enum AmmoKind
@@ -1333,28 +1361,28 @@ enum AmmoKind
 
 struct AmmoDef
 {
-	const char* label;     // messaggio quando lo raccogli
-	const char* unit;      // unita' nel messaggio
-	const char* prefix;    // sprite dell'arma (per l'animazione di ricarica)
-	int capacity;          // colpi nel caricatore
-	int reserve_max;       // colpi di riserva al massimo
-	double reload;         // durata della ricarica (s)
+	const char* label;     // message shown when collected
+	const char* unit;      // unit in the message
+	const char* prefix;    // weapon sprite (for the reload animation)
+	int capacity;          // shots in the magazine
+	int reserve_max;       // maximum shots in reserve
+	double reload;         // reload time (s)
 };
 
 const AmmoDef ammo_defs[ak_count] = {
-	{"SFP MAGAZINE", "ROUNDS", "sfp", 12, 72, 1.35},
-	{"RIFLE MAGAZINE", "ROUNDS", "rifle", 30, 180, 1.6},
-	{"ION CELL", "CHARGES", "ion", 20, 100, 1.7},
-	{"PLASMA CANISTER", "SHOTS", "pdu", 3, 15, 2.0},
-	{"SHOTGUN SHELLS", "SHELLS", "shotgun", 8, 40, 0.42},
-	{"RAIL CELL", "CHARGES", "rail", 4, 16, 1.8},
-	{"CANNON BELT", "ROUNDS", "rotary", 120, 480, 2.4},
+	{"SFP MAGAZINE", "ROUNDS", "sfp", 12, 72, 0.80},
+	{"RIFLE MAGAZINE", "ROUNDS", "rifle", 30, 180, 0.95},
+	{"ION CELL", "CHARGES", "ion", 20, 100, 1.00},
+	{"PLASMA CANISTER", "SHOTS", "pdu", 3, 15, 1.20},
+	{"SHOTGUN SHELLS", "SHELLS", "shotgun", 8, 40, 0.24},
+	{"RAIL CELL", "CHARGES", "rail", 4, 16, 1.05},
+	{"CANNON BELT", "ROUNDS", "rotary", 120, 480, 1.40},
 };
 
 int ammo_mag[ak_count]{};
 int ammo_reserve[ak_count]{};
 
-// raccoglibili: 0..5 come AmmoKind, 6 = dardi, 7 = granate
+// pickups: 0..5 as AmmoKind, 6 = bolts, 7 = grenades
 constexpr int pickup_kind_count = 8;
 constexpr int pickup_bolts = 6;
 constexpr int pickup_grenades = 7;
@@ -1403,7 +1431,7 @@ bool kind_owned(int kind)
 
 	if (kind >= ak_count)
 	{
-		return true; // dardi e granate
+		return true; // bolts and grenades
 	}
 
 	const auto w = kind_engine_weapon(kind);
@@ -1435,14 +1463,14 @@ int current_ammo_kind()
 	return engine_weapon_kind(gamestate.weapon);
 }
 
-// --- ricarica ------------------------------------------------------------
+// --- reload --------------------------------------------------------------
 
 struct ReloadInfo
 {
-	int dx = 0;      // centro del caricatore rispetto al centro dell'arma
-	int dyb = 0;     // fondo del caricatore sopra il fondo dello sprite
-	int clip = 0;    // riga (dal fondo dello sprite) sopra cui il caricatore e' dentro l'arma
-	double dir_x = 0.0; // direzione di uscita del caricatore sullo schermo
+	int dx = 0;      // magazine centre relative to the weapon centre
+	int dyb = 0;     // bottom of the magazine above the bottom of the sprite
+	int clip = 0;    // row (from the sprite bottom) above which the magazine is inside the weapon
+	double dir_x = 0.0; // direction in which the magazine leaves on screen
 	double dir_y = 1.0;
 	bool ok = false;
 };
@@ -1564,7 +1592,7 @@ void update_reload(double dt)
 
 	if (current_ammo_kind() != reload_kind)
 	{
-		cancel_reload(); // cambio arma: la ricarica si interrompe
+		cancel_reload(); // weapon change: the reload is interrupted
 		return;
 	}
 
@@ -1574,7 +1602,7 @@ void update_reload(double dt)
 
 	if (kind == ak_shells)
 	{
-		// fucile a pompa: una cartuccia alla volta, si puo' sparare in qualsiasi momento
+		// shotgun: one shell at a time, you can fire at any moment
 		const auto per_shell = def.reload;
 		const auto inserted = static_cast<int>((reload_t - 0.25) / per_shell);
 
@@ -1635,9 +1663,9 @@ void update_reload(double dt)
 	}
 }
 
-// posa dell'arma durante la ricarica:
-//   0 = normale, 1 = inclinata con il caricatore, 2 = inclinata senza caricatore
-// l'arma esce in basso, rientra inclinata, poi torna dritta
+// weapon pose while reloading:
+//   0 = normal, 1 = tilted with the magazine, 2 = tilted without magazine
+// the weapon goes down, comes back tilted, then straightens
 void reload_offsets(int& ox, int& oy, int& pose, double& mag_depth, bool& mag_visible)
 {
 	ox = 0;
@@ -1667,17 +1695,17 @@ void reload_offsets(int& ox, int& oy, int& pose, double& mag_depth, bool& mag_vi
 	if (k < 0.08)
 	{
 		pose = 0;
-		oy = static_cast<int>((k / 0.08) * 45.0);           // giu' l'arma dritta
+		oy = static_cast<int>((k / 0.08) * 45.0);           // straight weapon down
 	}
 	else if (k < 0.16)
 	{
 		pose = 1;
-		oy = static_cast<int>((1.0 - ((k - 0.08) / 0.08)) * 45.0); // su l'arma inclinata
+		oy = static_cast<int>((1.0 - ((k - 0.08) / 0.08)) * 45.0); // tilted weapon up
 	}
 	else if (k < 0.86)
 	{
 		pose = (k >= 0.2 && k < 0.75) ? 2 : 1;
-		oy = static_cast<int>(std::sin(k * 40.0) * 0.8);     // piccolo tremolio delle mani
+		oy = static_cast<int>(std::sin(k * 40.0) * 0.8);     // slight hand tremor
 	}
 	else if (k < 0.93)
 	{
@@ -1697,7 +1725,7 @@ void reload_offsets(int& ox, int& oy, int& pose, double& mag_depth, bool& mag_vi
 	}
 }
 
-// --- raccoglibili ----------------------------------------------------------
+// --- pickups ---------------------------------------------------------------
 
 int choose_pickup_kind()
 {
@@ -1793,7 +1821,7 @@ int give_pickup(int kind, bool small)
 	ComputeAvailWeapons();
 	weapon_icon_drawn = false;
 
-	// arma scarica: ricarica automatica appena raccolto il caricatore
+	// empty weapon: automatic reload as soon as a magazine is collected
 	if (current_ammo_kind() == kind && ammo_mag[kind] == 0)
 	{
 		start_reload(kind);
@@ -1802,7 +1830,7 @@ int give_pickup(int kind, bool small)
 	return 1;
 }
 
-// --- indicatore delle munizioni (in basso a destra nella visuale) -----------
+// --- ammo indicator (bottom right of the view) -----------
 
 void draw_digits(const std::string& text, int x, int y, std::uint8_t color, int scale)
 {
@@ -1846,7 +1874,7 @@ void draw_ammo_counter()
 {
 	if (bstone_mod::fullview_active())
 	{
-		return; // sostituito dall'interfaccia HD
+		return; // replaced by the HD interface
 	}
 
 	const auto kind = current_ammo_kind();
@@ -1875,7 +1903,7 @@ void draw_ammo_counter()
 
 	if (ammo_mag[kind] == 0 && ammo_reserve[kind] == 0)
 	{
-		// niente piu' colpi: lampeggia
+		// no shots left: blinks
 		if ((SDL_GetTicks() / 300) % 2 == 0)
 		{
 			draw_digits("0", right - res_w - 10, y, nearest_color(255, 40, 30), 2);
@@ -1883,8 +1911,8 @@ void draw_ammo_counter()
 	}
 }
 
-// --- sincronizzazione con il contatore del motore originale -----------------
-//     gamestate.ammo = colpi nel caricatore dell'arma originale impugnata
+// --- synchronisation with the counter of the original engine -----------------
+//     gamestate.ammo = shots in the magazine of the original weapon in hand
 
 int synced_weapon = -2;
 int synced_ammo = 0;
@@ -1929,7 +1957,7 @@ void sync_engine_ammo()
 
 	if (w == wp_autocharge && mod_weapon == ModWeapon::none)
 	{
-		gamestate.ammo = static_cast<std::int16_t>(std::max(1, pistol_rounds)); // indicatore della barra di stato
+		gamestate.ammo = static_cast<std::int16_t>(std::max(1, pistol_rounds)); // status bar indicator
 	}
 
 	synced_ammo = gamestate.ammo;
@@ -1942,7 +1970,7 @@ void update_mod_weapons(double dt, double moved)
 		return;
 	}
 
-	// selezione: tasto 6 = coltello, tasto 7 = balestra (sono liberi in Aliens of Gold)
+	// selection: key 6 = knife, key 7 = crossbow (free in Aliens of Gold)
 	static auto was_key_7_down = false;
 	const auto is_key_7_down = Keyboard[ScanCode::sc_7];
 	const auto key_7_pressed = is_key_7_down && !was_key_7_down;
@@ -2002,12 +2030,12 @@ void update_mod_weapons(double dt, double moved)
 	draw_progress = std::min(1.0, draw_progress + (dt / 0.22));
 	rail_beam = std::max(0.0, rail_beam - dt);
 
-	// oscillazione mentre cammini
+	// sway while walking
 	const auto target_bob = moved > 0.002 ? 1.0 : 0.0;
 	bob_amount += (target_bob - bob_amount) * std::min(1.0, dt * 8.0);
 	bob_phase += dt * 9.0;
 
-	// inerzia: girandosi l'arma resta indietro e poi si riallinea
+	// inertia: when turning, the weapon lags behind and then realigns
 	if (player != nullptr)
 	{
 		auto turn = player->angle - sway_last_angle;
@@ -2067,7 +2095,7 @@ void update_mod_weapons(double dt, double moved)
 
 					if (crossbow_bolts > 0)
 					{
-						play_named("crossbow_reload", 0.6F, 380);
+						play_named("crossbow_reload", 0.6F, 230);
 					}
 				}
 				else
@@ -2087,13 +2115,14 @@ void update_mod_weapons(double dt, double moved)
 			{
 				if (ammo_mag[ak_shells] > 0)
 				{
-					cancel_reload(); // si puo' sparare anche a meta' ricarica
+					cancel_reload(); // you can fire even halfway through a reload
 					--ammo_mag[ak_shells];
 					weapon_time = 0.0;
 					weapon_icon_drawn = false;
 					play_named("shotgun_fire", 0.9F);
-					play_named("shotgun_pump", 0.6F, 330);
+					play_named("shotgun_pump", 0.6F, 220);
 					gun_flash = 1.0;
+					start_muzzle_flash();
 					add_dyn_light(player->x + (std::cos(bstone::math::deg_to_rad(player->angle)) * 0.7),
 						player->y - (std::sin(bstone::math::deg_to_rad(player->angle)) * 0.7), 6.5, 1.8, 1.0F, 0.6F, 0.25F, 0.09);
 					shotgun_blast();
@@ -2104,7 +2133,7 @@ void update_mod_weapons(double dt, double moved)
 				}
 			}
 
-			if (weapon_time >= 0.75)
+			if (weapon_time >= 0.75 / shotgun_speed)
 			{
 				weapon_time = -1.0;
 
@@ -2116,7 +2145,7 @@ void update_mod_weapons(double dt, double moved)
 			break;
 
 		case ModWeapon::railgun:
-			if (weapon_time < 0.0 && wants_attack && !buttonheld[bt_attack] && !weapon_reloading())
+			if (weapon_time < 0.0 && wants_attack && (!buttonheld[bt_attack] || ammo_mag[ak_rail] > 0) && !weapon_reloading())
 			{
 				if (ammo_mag[ak_rail] > 0)
 				{
@@ -2130,20 +2159,21 @@ void update_mod_weapons(double dt, double moved)
 				}
 			}
 
-			if (weapon_time >= 0.3 && !weapon_hit_done)
+			if (weapon_time >= 0.3 / rail_speed && !weapon_hit_done)
 			{
 				weapon_hit_done = true;
 				--ammo_mag[ak_rail];
 				weapon_icon_drawn = false;
 				play_named("rail_fire", 0.95F);
 				gun_flash = 1.0;
+				start_muzzle_flash();
 				add_dyn_light(player->x + (std::cos(bstone::math::deg_to_rad(player->angle)) * 1.5),
 					player->y - (std::sin(bstone::math::deg_to_rad(player->angle)) * 1.5), 8.0, 2.0, 0.35F, 0.85F, 1.0F, 0.25);
 				rail_beam = 0.18;
 				rail_shot();
 			}
 
-			if (weapon_time >= 1.5)
+			if (weapon_time >= 1.5 / rail_speed)
 			{
 				weapon_time = -1.0;
 
@@ -2156,7 +2186,7 @@ void update_mod_weapons(double dt, double moved)
 
 		case ModWeapon::rotary:
 		{
-			// le canne prendono giri (0,3 s), poi 13 colpi al secondo finche' si tiene premuto
+			// the barrels spin up (0.3 s), then 20 shots per second while the trigger is held
 			const auto firing = wants_attack && ammo_mag[ak_rotary] > 0 && !weapon_reloading();
 			const auto was_still = rotary_spin <= 0.02;
 			rotary_spin = std::max(0.0, std::min(1.0, rotary_spin + (firing ? dt / 0.3 : -dt / 0.7)));
@@ -2176,6 +2206,7 @@ void update_mod_weapons(double dt, double moved)
 					weapon_icon_drawn = false;
 					play_named("rotary_shot", 0.62F);
 					gun_flash = 1.0;
+					start_muzzle_flash();
 					add_dyn_light(player->x + (std::cos(bstone::math::deg_to_rad(player->angle)) * 0.8),
 						player->y - (std::sin(bstone::math::deg_to_rad(player->angle)) * 0.8), 6.0, 1.5, 1.0F, 0.68F, 0.28F, 0.07);
 					rotary_shot();
@@ -2186,7 +2217,7 @@ void update_mod_weapons(double dt, double moved)
 				}
 			}
 
-			if (weapon_time >= 1.0 / 13.0)
+			if (weapon_time >= (1.0 / rotary_rate) - dt)
 			{
 				weapon_time = -1.0;
 
@@ -2251,7 +2282,7 @@ void draw_status_icon()
 		return;
 	}
 
-	// riquadro dell'arma nella barra di stato (Aliens of Gold): 176,152
+	// weapon box in the status bar (Aliens of Gold): 176,152
 	constexpr auto box_x = 177;
 	constexpr auto box_y = 153;
 	constexpr auto box_w = 54;
@@ -2368,11 +2399,11 @@ void draw_mod_weapon()
 			if (weapon_time < crossbow_fired_time)
 			{
 				is_loaded = false;
-				offset_y = -3; // rinculo
+				offset_y = -3; // recoil
 			}
 			else if (weapon_time < crossbow_reload_time)
 			{
-				// abbassa, ricarica, rialza
+				// lower, reload, raise
 				const auto t = (weapon_time - crossbow_fired_time) / (crossbow_reload_time - crossbow_fired_time);
 				offset_y = static_cast<int>(std::sin(t * 3.14159) * 34.0);
 				is_loaded = t > 0.5 && crossbow_bolts > 0;
@@ -2425,7 +2456,7 @@ void draw_mod_weapon()
 
 		if (pistol_reload_t >= 0.98 && pistol_reload_t < 1.1)
 		{
-			frame = 2; // carrello arretrato
+			frame = 2; // slide back
 		}
 
 		sprite = get_sprite("pistol_" + std::to_string(frame));
@@ -2437,7 +2468,7 @@ void draw_mod_weapon()
 		const auto frame = std::max(0, std::min(4, static_cast<int>(gamestate.weaponframe)));
 		sprite = get_sprite(std::string{prefix} + "_" + std::to_string(frame));
 		offset_x = 0;
-		offset_y = frame == 2 ? 3 : (frame == 3 ? 1 : 0);   // rinculo
+		offset_y = frame == 2 ? 3 : (frame == 3 ? 1 : 0);   // recoil
 	}
 
 	if (sprite == nullptr)
@@ -2445,7 +2476,7 @@ void draw_mod_weapon()
 		return;
 	}
 
-	// ricarica: arma abbassata, caricatore vuoto che cade, quello pieno che entra
+	// reload: weapon lowered, empty magazine dropping, full one going in
 	auto reload_ox = 0;
 	auto reload_oy = 0;
 	auto reload_pose = 0;
@@ -2482,12 +2513,12 @@ void draw_mod_weapon()
 		offset_y += reload_oy;
 	}
 
-	// estrazione dell'arma e oscillazione mentre cammini
+	// weapon draw and sway while walking
 	offset_y += static_cast<int>((1.0 - draw_progress) * 40.0);
 	offset_x += static_cast<int>(std::sin(bob_phase) * 2.5 * bob_amount + weapon_sway_x);
 	offset_y += static_cast<int>(std::abs(std::cos(bob_phase)) * 2.5 * bob_amount + std::abs(weapon_sway_x) * 0.25);
 
-	// raggio del fucile a rotaia: dalla canna al centro della visuale
+	// rail gun beam: from the barrel to the centre of the view
 	if (rail_beam > 0.0)
 	{
 		const auto core = nearest_color(230, 255, 255);
@@ -2507,7 +2538,7 @@ void draw_mod_weapon()
 		}
 	}
 
-	// [mod] armi in alta definizione: le disegna lo strato HD (tools/blender/fpw.py)
+	// [mod] high definition weapons: drawn by the HD layer (tools/blender/fpw.py)
 	if (bstone_mod::fullview_active())
 	{
 		const char* prefix = nullptr;
@@ -2527,7 +2558,7 @@ void draw_mod_weapon()
 		{
 			auto is_hidden = false;
 			hd_gun_frame = std::string{prefix} + "/" + hd_weapon_frame(prefix, is_hidden);
-			// estrazione, passo e inerzia (320x200) -> pixel 1080p, piu' un respiro leggero da fermi
+			// draw, step and inertia (320x200) -> 1080p pixels, plus a light breath when still
 			constexpr auto k = 1080.0 / 200.0;
 			const auto t = SDL_GetTicks() / 1000.0;
 			hd_gun_dx = (std::sin(bob_phase) * 2.5 * bob_amount + weapon_sway_x) * k + (std::sin(t * 0.9) * 2.2);
@@ -2587,7 +2618,7 @@ void audio_startup()
 
 	if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
 	{
-		log_line(std::string{"audio non disponibile: "} + SDL_GetError());
+		log_line(std::string{"audio not available: "} + SDL_GetError());
 		return;
 	}
 
@@ -2603,7 +2634,7 @@ void audio_startup()
 
 	if (audio_device == 0)
 	{
-		log_line(std::string{"impossibile aprire il dispositivo audio: "} + SDL_GetError());
+		log_line(std::string{"cannot open the audio device: "} + SDL_GetError());
 		SDL_QuitSubSystem(SDL_INIT_AUDIO);
 		return;
 	}
@@ -2630,7 +2661,7 @@ void audio_startup()
 		"camera_beep", "camera_break", "alarm_klaxon",
 		"blake_spotted", "blake_red", "blake_yellow", "blake_blue", "blake_secret", "blake_hurt1", "blake_hurt2", "blake_camera",
 		"rain_loop", "thunder_1", "thunder_2",
-		"shotgun_fire", "shotgun_pump", "rail_charge", "rail_fire", "shop_buy", "shop_deny", "shop_move",
+		"shotgun_fire", "sfp_fire", "shotgun_pump", "rail_charge", "rail_fire", "shop_buy", "shop_deny", "shop_move",
 		"en_radio_1", "en_radio_2", "en_radio_3", "en_down_1", "en_down_2", "en_down_3",
 		"en_chat_1a", "en_chat_1b", "en_chat_2a", "en_chat_2b", "en_chat_3a", "en_chat_3b", "en_chat_4a", "en_chat_4b",
 		"en_mutter_1", "en_mutter_2"})
@@ -2668,10 +2699,10 @@ void audio_startup()
 	SDL_PauseAudioDevice(audio_device, 0);
 
 	log_line(
-		"audio pronto: " + std::to_string(sfx_replacements.size()) + " suoni, " +
-		std::to_string(footstep_sounds.size()) + " passi, " +
-		std::to_string(casing_sounds.size()) + " bossoli, " +
-		std::to_string(music_paths.size()) + " brani");
+		"audio pronto: " + std::to_string(sfx_replacements.size()) + " sounds, " +
+		std::to_string(footstep_sounds.size()) + " footsteps, " +
+		std::to_string(casing_sounds.size()) + " casings, " +
+		std::to_string(music_paths.size()) + " tracks");
 }
 
 void audio_shutdown()
@@ -2735,8 +2766,8 @@ void set_sfx_gain(double gain)
 
 bool music_try_start(int music_index, bool is_looping)
 {
-	// Le musiche non in loop (jingle Apogee, fanfare) restano originali:
-	// il gioco aspetta la loro fine.
+	// Non-looping music (Apogee jingle, fanfares) stays original:
+	// the game waits for its end.
 	if (!audio_is_ready || music_paths.empty() || !is_looping)
 	{
 		return false;
@@ -2754,7 +2785,7 @@ bool music_try_start(int music_index, bool is_looping)
 
 		if (sound == nullptr)
 		{
-			log_line("impossibile caricare " + path);
+			log_line("cannot load " + path);
 			return false;
 		}
 	}
@@ -2769,7 +2800,7 @@ bool music_try_start(int music_index, bool is_looping)
 	voice.left_gain = voice.right_gain = static_cast<float>(1.0 - (0.8 * combat_mix));
 	add_voice(std::move(voice));
 
-	// traccia di combattimento nella stessa tonalita': parte muta e sale quando serve
+	// combat track in the same key: starts silent and rises when needed
 	auto& combat = combat_cache[track];
 
 	if (combat == nullptr)
@@ -2865,10 +2896,10 @@ bool play_voice(const char* message)
 		return false;
 	}
 
-	// chiave = FNV-1a delle sole lettere/cifre maiuscole del testo
+	// key = FNV-1a of the uppercase letters/digits of the text only
 	auto hash = std::uint32_t{0x811C9DC5U};
 
-	for (auto p = message; *p != '\0' && *p != '^'; ++p) // "^XX" = fine messaggio
+	for (auto p = message; *p != '\0' && *p != '^'; ++p) // "^XX" = end of message
 	{
 		auto c = static_cast<unsigned char>(*p);
 
@@ -2904,7 +2935,7 @@ bool play_voice(const char* message)
 	voice.group = VoiceGroup::scene;
 	voice.left_gain = 1.0F;
 	voice.right_gain = 1.0F;
-	voice.key = 2000; // una voce alla volta
+	voice.key = 2000; // one voice at a time
 	add_voice(std::move(voice));
 
 	if (debug_enabled())
@@ -2922,7 +2953,7 @@ bool play_voice(const char* message)
 
 
 // ==========================================================================
-// [mod] Stealth: sospetto delle guardie (vista con cono e distanza, rumore dei passi)
+// [mod] Stealth: guard suspicion (sight with cone and distance, footstep noise)
 // ==========================================================================
 
 struct Suspicion
@@ -2930,16 +2961,16 @@ struct Suspicion
 	double value = 0.0;
 	double updated_at = -100.0;
 	bool sees = false;
-	// comportamento
-	bool has_target = false;     // punto da controllare (ultima posizione vista o corpo)
+	// behaviour
+	bool has_target = false;     // point to check (last position seen, or body)
 	int target_tx = 0;
 	int target_ty = 0;
-	bool corpse_alarm = false;   // arrivata sul corpo -> allarme
-	bool has_origin = false;     // posto da cui e' partita
+	bool corpse_alarm = false;   // reached the body -> alarm
+	bool has_origin = false;     // post it started from
 	int origin_tx = 0;
 	int origin_ty = 0;
 	int origin_dir = 0;
-	bool has_saved_dir = false;  // direzione di marcia sospesa mentre guarda
+	bool has_saved_dir = false;  // walking direction suspended while it watches
 	int saved_dir = 0;
 	double search_until = -100.0;
 };
@@ -2957,7 +2988,7 @@ bool player_hidden_in_dark();
 }
 
 std::unordered_map<const objtype*, Suspicion> suspicion;
-double stealth_clock = 0.0;     // secondi di gioco
+double stealth_clock = 0.0;     // seconds of play
 double stealth_alert_until = 0.0;
 
 namespace {
@@ -2983,7 +3014,7 @@ bool stealth_enabled()
 	return !off && bstone_mod_is_aog();
 }
 
-// la guardia vede il giocatore? cono di 110 gradi davanti a se', distanza massima, linea libera
+// does the guard see the player? 110 degree cone in front, maximum distance, free line
 bool stealth_sees(objtype* ob, double& dist)
 {
 	const auto dx = player->x - ob->x;
@@ -3004,7 +3035,7 @@ bool stealth_sees(objtype* ob, double& dist)
 		{
 			const auto c = (dx * dir_x[ob->dir] + dy * dir_y[ob->dir]) / dist;
 
-			if (c < 0.57) // ~55 gradi per lato
+			if (c < 0.57) // ~55 degrees per side
 			{
 				return false;
 			}
@@ -3022,7 +3053,7 @@ void on_player_spawned()
 	clear_stealth();
 	if (SDL_getenv("BSTONE_MOD_GIVE_ALL") != nullptr)
 	{
-		// prova: tutte le armi e munizioni
+		// test: all weapons and ammo
 		for (auto w = 0; w < wp_bfg_cannon; ++w)
 		{
 			GiveWeapon(w);
@@ -3045,13 +3076,13 @@ void on_player_spawned()
 
 	if (SDL_getenv("BSTONE_MOD_VOICE_TEST") != nullptr)
 	{
-		// prova: lo stesso testo che LoadMsg() produce per il primo suggerimento
+		// test: the same text LoadMsg() makes for the first hint
 		const auto ok = play_voice(" ELECTRO-SPHERES\r CAN BE A NUISANCE.\r^XX");
 		std::fprintf(debug_file(), "[mod] voice test %s\n", ok ? "OK" : "FAIL");
 		std::fflush(debug_file());
 	}
 
-	pistol_rounds = pistol_mag_capacity(); // caricatore pieno a inizio piano
+	pistol_rounds = pistol_mag_capacity(); // full magazine at the start of the floor
 	pistol_reload_t = -1.0;
 	empty_mag_active = false;
 
@@ -3071,12 +3102,12 @@ void update_cameras(double dt);
 void update_combat_music(double dt);
 double combat_hold = 0.0;
 void play_blake_line(const char* name, double cooldown);
-double blake_busy_until = 0.0;   // secondi di gioco
+double blake_busy_until = 0.0;   // seconds of play
 double blake_clock = 0.0;
 std::map<std::string, double> blake_last;
 } // namespace
 
-void update_patrol_chat(); // [mod] ronde: chiacchiere a coppie
+void update_patrol_chat(); // [mod] patrols: chats in pairs
 
 void on_player_damaged()
 {
@@ -3112,21 +3143,21 @@ void autosave_now();
 
 
 // ==========================================================================
-// [mod] Proiettili visibili: scie dei colpi del giocatore e proiettili nemici schivabili
+// [mod] Visible bullets: tracers of the player shots and enemy bullets you can dodge
 // ==========================================================================
 
 struct Tracer
 {
-	// posizione in caselle (x, y) e altezza (z: 0 pavimento, 1 soffitto)
-	double sx, sy, sz;     // partenza
-	double ex, ey, ez;     // arrivo
-	double dist;           // lunghezza del percorso
-	double head = 0.0;     // distanza percorsa dalla testa
-	double speed;          // caselle al secondo
-	double length;         // lunghezza della scia
+	// position in tiles (x, y) and height (z: 0 floor, 1 ceiling)
+	double sx, sy, sz;     // start
+	double ex, ey, ez;     // arrival
+	double dist;           // path length
+	double head = 0.0;     // distance covered by the head
+	double speed;          // tiles per second
+	double length;         // tracer length
 	std::uint8_t r, g, b, a;
-	double width;          // spessore (caselle)
-	// proiettile nemico
+	double width;          // thickness (tiles)
+	// enemy bullet
 	bool is_enemy = false;
 	bool can_hit = false;
 	bool done_hit = false;
@@ -3142,7 +3173,7 @@ void clear_tracers()
 	tracers.clear();
 }
 
-// distanza lungo un raggio fino a muro, porta chiusa o oggetto solido
+// distance along a ray to a wall, closed door or solid object
 double trace_distance(double x, double y, double dx, double dy, double max_dist)
 {
 	const auto step = 0.03;
@@ -3195,7 +3226,7 @@ double trace_distance(double x, double y, double dx, double dy, double max_dist)
 	return max_dist;
 }
 
-// proiezione dello schermo usata dal renderer HW in visuale piena: tan(meta' apertura verticale)
+// screen projection used by the HW renderer in full view: tan(half vertical opening)
 double hd_tan_half_vfov()
 {
 	const auto ref_r_ratio = 240.0 / 320.0;
@@ -3216,11 +3247,11 @@ void spawn_player_tracer(int weapon)
 	const auto fy = -std::sin(th);
 	const auto rx = std::sin(th);
 	const auto ry = std::cos(th);
-	// la scia parte dalla bocca dell'arma: punto dello schermo (1080p) proiettato a 0.35 caselle
+	// the tracer starts at the muzzle: screen point (1080p) projected at 0.35 tiles
 	const auto t = hd_tan_half_vfov();
 	const auto f = 540.0 / t;
 	const auto is_handgun = weapon == wp_autocharge || weapon == wp_pistol;
-	const auto muzzle_x = is_handgun ? 16.0 : 10.0;   // bocca delle armi modellate in fpw.py
+	const auto muzzle_x = is_handgun ? 16.0 : 10.0;   // muzzles of the weapons modelled in fpw.py
 	const auto muzzle_y = is_handgun ? 118.0 : 132.0;
 	const auto d0 = 0.35;
 	const auto lat = muzzle_x / f * d0;
@@ -3287,7 +3318,7 @@ void update_tracers(double dt)
 			continue;
 		}
 
-		// il proiettile passa vicino al giocatore? (punto piu' vicino del tratto percorso in questo fotogramma)
+		// does the bullet pass near the player? (closest point of the path covered in this frame)
 		const auto k0 = std::min(1.0, prev / tr.dist);
 		const auto ax = tr.sx + (tr.ex - tr.sx) * k0;
 		const auto ay = tr.sy + (tr.ey - tr.sy) * k0;
@@ -3314,7 +3345,7 @@ void update_tracers(double dt)
 				TakeDamage(static_cast<std::int16_t>(tr.damage), tr.attacker);
 			}
 
-			tr.head = std::max(tr.head, tr.dist + tr.length); // il colpo si ferma su di te
+			tr.head = std::max(tr.head, tr.dist + tr.length); // the shot stops at you
 		}
 		else if (k >= 1.0)
 		{
@@ -3335,7 +3366,7 @@ void enemy_hitscan_impl(objtype* attacker, int damage, bool is_hit)
 
 	if (!fullview_active())
 	{
-		// senza la visuale piena i colpi restano istantanei come nell'originale
+		// without full view the shots stay instant as in the original
 		if (is_hit)
 		{
 			TakeDamage(static_cast<std::int16_t>(damage), attacker);
@@ -3353,7 +3384,7 @@ void enemy_hitscan_impl(objtype* attacker, int damage, bool is_hit)
 	tr.sx = attacker->x + nx * 0.35;
 	tr.sy = attacker->y + ny * 0.35;
 	tr.sz = 0.52;
-	// i colpi andati a vuoto sfiorano il giocatore, di lato
+	// missed shots graze the player, to one side
 	auto off = 0.0;
 
 	if (!is_hit)
@@ -3366,7 +3397,7 @@ void enemy_hitscan_impl(objtype* attacker, int damage, bool is_hit)
 	const auto tx = target_x - tr.sx;
 	const auto ty = target_y - tr.sy;
 	const auto td = std::max(0.01, std::hypot(tx, ty));
-	// oltre il bersaglio fino al muro
+	// past the target up to the wall
 	const auto far = trace_distance(tr.sx, tr.sy, tx / td, ty / td, 40.0);
 	tr.ex = tr.sx + tx / td * far;
 	tr.ey = tr.sy + ty / td * far;
@@ -3385,7 +3416,7 @@ void enemy_hitscan_impl(objtype* attacker, int damage, bool is_hit)
 
 void on_frame()
 {
-	// rapporto del piano (all'inizio del fotogramma, prima di ogni uscita anticipata): si azzera quando cambia piano
+	// floor report (at the start of the frame, before any early exit): reset when the floor changes
 	if (floor_report.floor != gamestate.mapon || floor_report.episode != gamestate.episode)
 	{
 		floor_report = FloorReport{};
@@ -3416,14 +3447,14 @@ void on_frame()
 	blake_clock += dt;
 
 	{
-		// test automatico: tutti i piani di tutte le missioni, rientri nei piani gia' visitati
-		// (caricamento dal file temporaneo) e passaggi di missione (BSTONE_MOD_LEVEL_SOAK)
+		// automatic test: every floor of every mission, returns to floors already visited
+		// (loaded from the temporary file) and mission changes (BSTONE_MOD_LEVEL_SOAK)
 		static auto soak_t = 0.0;
 		static auto soak_step = 0;
 		static auto soak_last_level = -1;
 		static auto soak_last_episode = -1;
 
-		// prova: vai a un piano e resta (BSTONE_MOD_GOTO=piano)
+		// test: go to a floor and stay (BSTONE_MOD_GOTO=floor)
 		if (const auto* goto_env = SDL_getenv("BSTONE_MOD_GOTO"))
 		{
 			static auto goto_done = false;
@@ -3440,7 +3471,7 @@ void on_frame()
 			}
 		}
 
-		// prova: il giocatore viene portato a turno vicino a ogni scienziato informatore (BSTONE_MOD_SCI_TOUR)
+		// test: the player is moved next to each informant scientist in turn (BSTONE_MOD_SCI_TOUR)
 		if (SDL_getenv("BSTONE_MOD_SCI_TOUR") != nullptr && playstate == ex_stillplaying)
 		{
 			static auto tour_t = 0.0;
@@ -3483,8 +3514,8 @@ void on_frame()
 								player->y = py + 0.5;
 								player->areanumber = ob->areanumber;
 								placed = CheckLine(ob, player);
-								log_line("tour: scienziato " + std::to_string(tour_i) + " in " + std::to_string(ob->tilex) + "," +
-									std::to_string(ob->tiley) + (placed ? " visibile" : " non visibile"));
+								log_line("tour: scientist " + std::to_string(tour_i) + " in " + std::to_string(ob->tilex) + "," +
+									std::to_string(ob->tiley) + (placed ? " visible" : " not visible"));
 							}
 						}
 					}
@@ -3501,8 +3532,8 @@ void on_frame()
 				soak_last_level = gamestate.mapon;
 				soak_last_episode = gamestate.episode;
 				soak_t = 0.0;
-				log_line("soak: missione " + std::to_string(gamestate.episode + 1) + " piano " + std::to_string(gamestate.mapon) +
-					" barriere ok");
+				log_line("soak: mission " + std::to_string(gamestate.episode + 1) + " floor " + std::to_string(gamestate.mapon) +
+					" barriers ok");
 			}
 
 			soak_t += dt;
@@ -3511,7 +3542,7 @@ void on_frame()
 			if (soak_t > 1.2)
 			{
 				soak_t = 0.0;
-				// percorso per missione: piani 1..9, poi di nuovo 3 e 1 (rientro), poi 9 e fine missione
+				// path for each mission: floors 1..9, then 3 and 1 again (return), then 9 and end of mission
 				static const int plan[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 3, 1, 9, -1};
 				const auto n = static_cast<int>(sizeof(plan) / sizeof(plan[0]));
 				const auto target = plan[soak_step % n];
@@ -3521,7 +3552,7 @@ void on_frame()
 				{
 					if (gamestate.episode >= 5 && gamestate.mapon < 14 && file_exists(mod_dir + "maps/map_87.flr"))
 					{
-						--soak_step; // la villa: parco, casa, tetto
+						--soak_step; // the villa: grounds, house, roof
 
 						if (gamestate.mapon < 12)
 						{
@@ -3534,14 +3565,14 @@ void on_frame()
 					}
 					else if (gamestate.episode >= 5)
 					{
-						log_line("soak: COMPLETATO");
+						log_line("soak: COMPLETED");
 						playstate = ex_abort;
 					}
 					else
 					{
 						if (gamestate.episode == 0 && gamestate.mapon != 13) // 13 = hangar
 						{
-							--soak_step; // prima l'hangar, poi la navetta
+							--soak_step; // the hangar first, then the shuttle
 						}
 						else if (gamestate.episode == 0)
 						{
@@ -3563,7 +3594,7 @@ void on_frame()
 	}
 
 	{
-		// prova: il giocatore viene spostato su un caricatore (BSTONE_MOD_PICKUP_TEST)
+		// test: the player is moved onto a magazine (BSTONE_MOD_PICKUP_TEST)
 		static auto pickup_t = 0.0;
 		static auto pickups_done = 0;
 
@@ -3580,7 +3611,7 @@ void on_frame()
 					if (sp->shapenum >= pickup_sprite_first && sp->shapenum < pickup_sprite_first + pickup_kind_count &&
 						(sp->itemnumber == bo_clip || sp->itemnumber == bo_clip2))
 					{
-						log_line("prova raccolta: tipo " + std::to_string(sp->shapenum - pickup_sprite_first));
+						log_line("pickup test: type " + std::to_string(sp->shapenum - pickup_sprite_first));
 						player->x = sp->tilex + 0.5;
 						player->y = sp->tiley + 0.5;
 						player->tilex = sp->tilex;
@@ -3594,11 +3625,11 @@ void on_frame()
 	}
 
 	{
-		// prova: guardia comparsa a livello avviato davanti al giocatore (BSTONE_MOD_SPAWN_TEST)
+		// test: guard spawned in front of the player after the level start (BSTONE_MOD_SPAWN_TEST)
 		static auto spawn_test_done = false;
 		static auto spawn_test_t = 0.0;
 
-		// prova: posizione dei nemici ogni 2 secondi (BSTONE_MOD_ACTOR_LOG)
+		// test: enemy positions every 2 seconds (BSTONE_MOD_ACTOR_LOG)
 		if (SDL_getenv("BSTONE_MOD_ACTOR_LOG") != nullptr && playstate == ex_stillplaying)
 		{
 			static auto last = 0.0;
@@ -3617,7 +3648,7 @@ void on_frame()
 			}
 		}
 
-		// prova: apre il pannello dell'ascensore (BSTONE_MOD_ELEV_TEST)
+		// test: opens the elevator panel (BSTONE_MOD_ELEV_TEST)
 		if (SDL_getenv("BSTONE_MOD_ELEV_TEST") != nullptr && gamestate.mapon < 11 && playstate == ex_stillplaying && floor_report.time > 3.0)
 		{
 			static auto elev_done = false;
@@ -3667,7 +3698,7 @@ void on_frame()
 	}
 
 	{
-		// prova del negozio (BSTONE_MOD_SHOP_TEST)
+		// shop test (BSTONE_MOD_SHOP_TEST)
 		static auto shop_test_done = false;
 
 		if (!shop_test_done && SDL_getenv("BSTONE_MOD_SHOP_TEST") != nullptr)
@@ -3679,14 +3710,14 @@ void on_frame()
 	}
 
 	{
-		// prova del minigioco di volo (BSTONE_MOD_FLIGHT_TEST)
+		// flight minigame test (BSTONE_MOD_FLIGHT_TEST)
 		static auto flight_test_done = false;
 
 		if (!flight_test_done && SDL_getenv("BSTONE_MOD_FLIGHT_TEST") != nullptr)
 		{
 			flight_test_done = true;
 			const auto ok = run_flight_minigame(std::atoi(SDL_getenv("BSTONE_MOD_FLIGHT_TEST")));
-			log_line(std::string("prova volo: ") + (ok ? "arrivati" : "distrutti"));
+			log_line(std::string("flight test: ") + (ok ? "arrived" : "destroyed"));
 		}
 	}
 
@@ -3694,7 +3725,7 @@ void on_frame()
 	do_autosave_if_pending(dt);
 
 	{
-		// prova: vittoria della missione dopo qualche secondo (BSTONE_MOD_WIN_TEST)
+		// test: mission victory after a few seconds (BSTONE_MOD_WIN_TEST)
 		static auto win_test_time = 0.0;
 		static auto win_test_done = false;
 
@@ -3728,7 +3759,7 @@ void on_frame()
 
 	squad_test();
 
-	// [mod] il portiere dello STAR Institute (Piano 0): ti accoglie e suggerisce le tre vie d'ingresso
+	// [mod] the STAR Institute doorman (Floor 0): greets you and hints at the three ways in
 	if (gamestate.episode == 0 && gamestate.mapon == 11 && is_mod_level())
 	{
 		static auto last_talk = -100.0;
@@ -3764,7 +3795,7 @@ void on_frame()
 		floor_report.time += dt;
 	}
 
-	// prova: nessun personaggio dentro un muro (BSTONE_MOD_WALL_CHECK)
+	// test: no character inside a wall (BSTONE_MOD_WALL_CHECK)
 	if (SDL_getenv("BSTONE_MOD_WALL_CHECK") != nullptr)
 	{
 		for (auto* ob = player->next; ob != nullptr; ob = ob->next)
@@ -3779,13 +3810,13 @@ void on_frame()
 
 			if (tx >= 0 && ty >= 0 && tx < MAPSIZE && ty < MAPSIZE && tilemap[tx][ty] != 0 && (tilemap[tx][ty] & 0x80) == 0)
 			{
-				log_line("MURO: classe " + std::to_string(static_cast<int>(ob->obclass)) + " in " + std::to_string(tx) + "," +
-					std::to_string(ty) + " piano " + std::to_string(gamestate.mapon));
+				log_line("WALL: class " + std::to_string(static_cast<int>(ob->obclass)) + " in " + std::to_string(tx) + "," +
+					std::to_string(ty) + " floor " + std::to_string(gamestate.mapon));
 			}
 		}
 	}
 
-	// prova: la guardia piu' vicina "ha sentito qualcosa" dove sei tu (BSTONE_MOD_STEALTH_TEST)
+	// test: the nearest guard "heard something" where you are (BSTONE_MOD_STEALTH_TEST)
 	if (SDL_getenv("BSTONE_MOD_STEALTH_TEST") != nullptr)
 	{
 		static auto done = false;
@@ -3818,7 +3849,7 @@ void on_frame()
 				s.has_target = true;
 				s.target_tx = player->tilex + 2;
 				s.target_ty = player->tiley;
-				log_line("stealth test: guardia a " + std::to_string(best_d) + " caselle va a controllare");
+				log_line("stealth test: guard at " + std::to_string(best_d) + " tiles goes to check");
 			}
 		}
 	}
@@ -3828,10 +3859,10 @@ void on_frame()
 
 	if (SDL_getenv("BSTONE_MOD_GOD") != nullptr || dev_state.god)
 	{
-		gamestate.health = 100; // test automatici e area di sviluppo
+		gamestate.health = 100; // automatic tests and developer area
 	}
 
-	// [mod] (debug) posizione del giocatore ogni 2 secondi: serve alle prove dei passaggi di piano
+	// [mod] (debug) player position every 2 seconds: used by the floor change tests
 	if (debug_enabled() && player != nullptr)
 	{
 		static auto ultimo_debug = 0.0;
@@ -3840,13 +3871,13 @@ void on_frame()
 		if (ultimo_debug >= 2.0)
 		{
 			ultimo_debug = 0.0;
-			log_line("giocatore in " + std::to_string(static_cast<int>(player->tilex)) + "," +
-				std::to_string(static_cast<int>(player->tiley)) + " angolo " + std::to_string(static_cast<int>(player->angle)) +
+			log_line("player at " + std::to_string(static_cast<int>(player->tilex)) + "," +
+				std::to_string(static_cast<int>(player->tiley)) + " angle " + std::to_string(static_cast<int>(player->angle)) +
 				" area " + std::to_string(static_cast<int>(player->areanumber)));
 		}
 	}
 
-	// [mod] area di sviluppo: F12
+	// [mod] developer area: F12
 	if (dev_enabled())
 	{
 		static auto was_f12 = false;
@@ -3861,7 +3892,7 @@ void on_frame()
 	}
 
 	{
-		// tasto R: ricarica dell'arma impugnata (la pistola silenziata ha la sua)
+		// R key: reloads the weapon in hand (the silenced pistol has its own)
 		static auto was_r_down = false;
 		const auto is_r_down = Keyboard[ScanCode::sc_r] && !Keyboard[ScanCode::sc_backspace];
 
@@ -3872,7 +3903,7 @@ void on_frame()
 
 		was_r_down = is_r_down;
 
-		// caricatori nei livelli e quelli lasciati dai nemici: tipo e sprite per arma
+		// magazines in the levels and those dropped by enemies: type and sprite per weapon
 		static auto retype_t = 0.0;
 		retype_t += dt;
 
@@ -3888,9 +3919,9 @@ void on_frame()
 	update_combat_music(dt);
 	update_weather(dt);
 	update_enemy_ai(dt);
-	update_patrol_chat(); // [mod] ronde: chiacchiere a coppie
+	update_patrol_chat(); // [mod] patrols: chats in pairs
 
-	// --- Rigenerazione salute ---
+	// --- Health regeneration ---
 	if (gamestate.health > 0 && gamestate.health < regen_max_health)
 	{
 		regen_idle_seconds += dt;
@@ -3913,7 +3944,7 @@ void on_frame()
 		regen_accumulator = 0.0;
 	}
 
-	// --- Passi ---
+	// --- Footsteps ---
 	if (!has_last_position)
 	{
 		has_last_position = true;
@@ -3936,7 +3967,7 @@ void on_frame()
 		std::fflush(debug_file());
 	}
 
-	// Un teletrasporto (ascensore, caricamento) non e' un passo.
+	// A teleport (elevator, loading) is not a step.
 	if (moved > 1.0)
 	{
 		step_distance = 0.0;
@@ -3945,13 +3976,13 @@ void on_frame()
 
 	if (moved < 0.0005 * std::max(static_cast<int>(tics), 1))
 	{
-		// Fermo: il prossimo passo parte presto.
+		// Standing: the next step comes early.
 		step_distance = std::min(step_distance, 0.25);
 		return;
 	}
 
-	// Cadenza a tempo (il motore muove il giocatore molto in fretta,
-	// quindi contare le caselle darebbe troppi passi).
+	// Timed cadence (the engine moves the player very fast,
+	// so counting tiles would give too many steps).
 	const auto is_running = thrustspeed >= RUNSPEED;
 	const auto step_interval = is_running ? 0.34 : 0.48;
 	step_distance -= dt / step_interval;
@@ -3961,7 +3992,7 @@ void on_frame()
 		step_distance += 1.0;
 		step_is_left = !step_is_left;
 
-		// nei livelli della mod il pavimento ha il suo suono (stazione, ponte di metallo, scarpe magnetiche)
+		// in mod levels the floor has its own sound (station, metal deck, magnetic boots)
 		if (const auto* prefix = level_footsteps())
 		{
 			static auto n = 0;
@@ -3989,12 +4020,17 @@ void on_frame()
 
 bool is_silenced_weapon(int weapon)
 {
-	return weapon == wp_autocharge || weapon == wp_pistol;
+	return weapon == wp_autocharge;
 }
 
 int adjust_player_damage(int weapon, bool target_is_alerted, int damage)
 {
 	damage = (damage * player_weapon_damage_percent) / 100;
+
+	if (weapon == wp_pistol)
+	{
+		damage = std::max(heavy_pistol_min_damage, (damage * heavy_pistol_damage_percent) / 100);
+	}
 
 	if (is_silenced_weapon(weapon) && !target_is_alerted)
 	{
@@ -4002,6 +4038,66 @@ int adjust_player_damage(int weapon, bool target_is_alerted, int damage)
 	}
 
 	return damage;
+}
+
+// Heavy pistol recoil: jumps up and comes back down in about a third of a second
+unsigned int heavy_kick_at = 0;
+bool heavy_kick_on = false;
+
+double heavy_kick()
+{
+	// for test screenshots: recoil fixed at one value
+	static const auto* const test = SDL_getenv("BSTONE_MOD_KICK_TEST");
+
+	if (test != nullptr)
+	{
+		return std::atof(test);
+	}
+
+	if (!heavy_kick_on)
+	{
+		return 0.0;
+	}
+
+	const auto t = (SDL_GetTicks() - heavy_kick_at) / 1000.0;
+
+	if (t > 0.34)
+	{
+		heavy_kick_on = false;
+		return 0.0;
+	}
+
+	return t < 0.035 ? t / 0.035 : std::pow(1.0 - ((t - 0.035) / 0.305), 2.0);
+}
+
+double view_kick()
+{
+	return heavy_kick() * 0.038;
+}
+
+bool play_heavy_pistol_shot()
+{
+	if (!bstone_mod_is_aog())
+	{
+		return false;
+	}
+
+	heavy_kick_at = SDL_GetTicks();
+	heavy_kick_on = true;
+
+	if (named_sounds.find("sfp_fire") == named_sounds.cend())
+	{
+		return false;
+	}
+
+	play_named("sfp_fire", 0.95F);
+	return true;
+}
+
+void on_plasma_shot()
+{
+	gun_flash = 1.0;
+	start_muzzle_flash();
 }
 
 void on_player_shot(int weapon)
@@ -4029,8 +4125,9 @@ void on_player_shot(int weapon)
 		++floor_report.loud_shots;
 	}
 
-	// lampo dello sparo (debole per le armi silenziate)
+	// muzzle light (weak for silenced weapons)
 	gun_flash = std::max(gun_flash, is_silenced_weapon(weapon) ? 0.35 : 1.0);
+	start_muzzle_flash();
 
 	if (player != nullptr)
 	{
@@ -4056,9 +4153,9 @@ void on_player_shot(int weapon)
 
 	if (weapon == wp_autocharge && hides_engine_weapon())
 	{
-		// finestra di espulsione della pistola ridisegnata
-		// (ricalibrato il 13/12 dopo le ultime revisioni dello sprite HD: i bossoli
-		// uscivano troppo in basso e a sinistra rispetto al carrello)
+		// ejection port of the redrawn pistol
+		// (recalibrated after the last revisions of the HD sprite: the casings
+		// came out too low and too far left of the slide)
 		casing.x = ref_center_x + 49.0 + (random_unit() * 2.0);
 		casing.y = ref_3d_view_bottom_y - 58.0;
 	}
@@ -4188,7 +4285,7 @@ void select_weapon_slot(int slot)
 }
 
 
-// [mod] dossier su Goldfire: un pezzo per missione, dal primo scienziato alleato che ti aiuta
+// [mod] Goldfire dossier: one piece per mission, from the first allied scientist who helps you
 const char* dossier_texts[6] = {
 	"DOSSIER 1/6 RECOVERED\rGOLDFIRE PAYS FOR A PRIVATE\rISLAND THROUGH A SHELL COMPANY",
 	"DOSSIER 2/6 RECOVERED\rTHE ISLAND HAS A VILLA AND\rITS OWN SHUTTLE HANGAR",
@@ -4216,7 +4313,7 @@ void give_dossier_piece()
 		count += (dossier_mask >> i) & 1;
 	}
 
-	// il testo segue l'ordine dei pezzi trovati, cosi' la storia si compone sempre in sequenza
+	// the text follows the order of the pieces found, so the story always builds up in sequence
 	DisplayInfoMsg(dossier_texts[std::max(0, count - 1)], MP_INTERROGATE, DISPLAY_MSG_STD_TIME * 4, MT_GENERAL);
 	play_named("shop_buy", 0.6F);
 	log_line("dossier: " + std::to_string(count) + "/6");
@@ -4228,7 +4325,7 @@ void take_dossier_folder_impl()
 
 	if ((dossier_mask & bit) != 0)
 	{
-		// il pezzo di questa missione l'ha gia' dato uno scienziato
+		// a scientist already gave the piece of this mission
 		credits += 200;
 		play_named("shop_buy", 0.6F);
 		DisplayInfoMsg("DOSSIER COPY\rYOU ALREADY HAVE THIS PIECE\r+200 CREDITS", MP_INTERROGATE, DISPLAY_MSG_STD_TIME * 3, MT_GENERAL);
@@ -4318,7 +4415,7 @@ void load_state(const std::string& path)
 
 	if (file == nullptr)
 	{
-		return; // salvataggio fatto prima del mod: si tengono i valori attuali
+		return; // save made before the mod: current values are kept
 	}
 
 	char magic[16]{};
@@ -4365,7 +4462,7 @@ void load_state(const std::string& path)
 			int rotary = 0;
 			has_rotary = std::fscanf(file, "%15s %d", tag, &rotary) == 2 && std::string{tag} == "ROTARY" && rotary != 0;
 
-			// partita iniziata prima che il gioco tenesse il conto delle missioni: quelle precedenti valgono come finite
+			// game started before missions were counted: the previous ones count as finished
 			int progress = 0;
 
 			if ((std::fscanf(file, "%15s %d", tag, &progress) != 2 || std::string{tag} != "PROGRESS") && gamestate.episode > 0)
@@ -4375,8 +4472,8 @@ void load_state(const std::string& path)
 		}
 		else
 		{
-			// salvataggi della versione con il contatore unico: ogni arma posseduta
-			// riparte con un caricatore pieno e una riserva
+			// saves of the version with a single counter: every weapon owned
+			// starts again with a full magazine and a reserve
 			for (auto k = 0; k < ak_count; ++k)
 			{
 				ammo_mag[k] = 0;
@@ -4398,7 +4495,7 @@ void load_state(const std::string& path)
 			ammo_reserve[ak_rail] = has_railgun ? std::min(ammo_defs[ak_rail].reserve_max, std::max(0, v[4] - ammo_mag[ak_rail])) : 0;
 		}
 
-		synced_weapon = -2; // il caricatore dell'arma impugnata viene rimesso nel contatore del motore
+		synced_weapon = -2; // the magazine of the weapon in hand goes back into the engine counter
 	}
 
 	std::fclose(file);
@@ -4429,7 +4526,7 @@ void set_shop_state(const ShopState& st)
 	has_shotgun = st.has_shotgun;
 	has_railgun = st.has_railgun;
 
-	// arma appena comprata: caricatore pieno dalla riserva
+	// weapon just bought: full magazine from the reserve
 	if (has_shotgun && ammo_mag[ak_shells] == 0)
 	{
 		refill_from_reserve(ak_shells, 1000);
@@ -4455,7 +4552,7 @@ bool weapon_slot_available(int slot)
 }
 
 // ==========================================================================
-// Zone buie con sirene rosse e torcia
+// Dark areas with red sirens and flashlight
 // ==========================================================================
 
 namespace {
@@ -4469,14 +4566,14 @@ bool player_hidden_in_dark()
 	return is_dark_now && !flashlight_on;
 }
 double siren_phase = 0.0;
-double light_level = 1.0;      // 1 = luce normale, 0 = buio
+double light_level = 1.0;      // 1 = normal light, 0 = dark
 double siren_sound_timer = 0.0;
 
 void compute_dark_areas()
 {
 	std::fill(std::begin(dark_areas), std::end(dark_areas), false);
 
-	// livelli della mod: le aree buie sono elencate in maps/map_<indice>_dark.txt (numeri separati da spazi)
+	// mod levels: dark areas are listed in maps/map_<index>_dark.txt (numbers separated by spaces)
 	if (bstone_mod_is_aog() && current_is_mod_level)
 	{
 		ensure_mod_dir();
@@ -4500,7 +4597,7 @@ void compute_dark_areas()
 			std::fclose(file);
 		}
 
-		log_line("zone buie in questo piano: " + std::to_string(count));
+		log_line("dark areas on this floor: " + std::to_string(count));
 		return;
 	}
 
@@ -4555,7 +4652,7 @@ void compute_dark_areas()
 		}
 	}
 
-	log_line("zone buie in questo piano: " + std::to_string(count));
+	log_line("dark areas on this floor: " + std::to_string(count));
 }
 
 bool is_quiet_dark_level()
@@ -4564,10 +4661,10 @@ bool is_quiet_dark_level()
 	return current_is_mod_level && global_index >= 71;
 }
 
-// impulso del lampeggiante (0..1): due lampi ravvicinati ogni 1,1 secondi
+// beacon pulse (0..1): two close flashes every 1.1 seconds
 double siren_pulse()
 {
-	// cargo, scafo e villa: buio e basta, niente lampeggianti d'emergenza
+	// cargo ship, hull and villa: just dark, no emergency beacons
 	if (is_quiet_dark_level())
 	{
 		return 0.0;
@@ -4583,7 +4680,7 @@ bool siren_is_lit()
 	return siren_pulse() > 0.35;
 }
 
-// sirene vere al soffitto delle zone buie (sprite 916 spenta / 917 accesa)
+// real sirens on the ceiling of dark areas (sprite 916 off / 917 on)
 void place_sirens()
 {
 	auto count = 0;
@@ -4640,7 +4737,7 @@ void place_sirens()
 		}
 	}
 
-	log_line("sirene al soffitto: " + std::to_string(count));
+	log_line("ceiling sirens: " + std::to_string(count));
 }
 
 void animate_sirens()
@@ -4661,7 +4758,7 @@ void animate_sirens()
 
 void update_lighting(double dt)
 {
-	// tasto F: torcia sull'arma
+	// F key: weapon flashlight
 	static auto was_f_down = false;
 	const auto is_f_down = Keyboard[ScanCode::sc_f] && !Keyboard[ScanCode::sc_backspace];
 
@@ -4676,26 +4773,26 @@ void update_lighting(double dt)
 	const auto area = player != nullptr ? static_cast<int>(player->areanumber) : -1;
 	is_dark_now = area >= 0 && area < NUMAREAS && (dark_areas[area] || SDL_getenv("BSTONE_MOD_DARK_TEST") != nullptr);
 
-	// transizione morbida della luce
+	// smooth light transition
 	const auto target = is_dark_now ? 0.0 : 1.0;
 	light_level += (target - light_level) * std::min(1.0, dt * 3.0);
 
-	// valori originali di Aliens of Gold: shade_max 51, normalshade_div 6
-	// shade_max alto = piu' buio in lontananza; normalshade_div alto = piu'
-	// luce vicino al giocatore (effetto torcia)
-	// lampo della sirena: per un istante la stanza si illumina di rosso
+	// original Aliens of Gold values: shade_max 51, normalshade_div 6
+	// high shade_max = darker in the distance; high normalshade_div = more'
+	// light near the player (flashlight effect)
+	// siren flash: for an instant the room lights up red
 	const auto flash = is_dark_now ? siren_pulse() : 0.0;
 	const auto dark_max = (flashlight_on ? 60.0 : 70.0) - (flash * 12.0);
 	const auto dark_div = (flashlight_on ? 8.0 : 3.0) + (flash * 2.0);
 
-	// Piano 0 di notte sotto la pioggia: un po' di foschia in lontananza
+	// Floor 0 at night in the rain: some haze in the distance
 	const auto outdoor_night = is_mod_level() && gamestate.episode == 0 && gamestate.mapon == 11 && area > 1;
 	const auto base_max = outdoor_night ? 58.0 : 51.0;
 	const auto base_div = outdoor_night ? 5.0 : 6.0;
 	auto new_max = static_cast<int>(dark_max + ((base_max - dark_max) * light_level));
 	auto new_div = static_cast<int>(dark_div + ((base_div - dark_div) * light_level) + 0.5);
 
-	// lampo degli spari: per un istante si vede piu' lontano
+	// muzzle light: for an instant you see further
 	gun_flash = std::max(0.0, gun_flash - (dt / 0.09));
 
 	if (gun_flash > 0.0 && (shading_option || is_dark_now))
@@ -4744,7 +4841,7 @@ void set_shading_option(bool is_enabled)
 
 
 // ==========================================================================
-// Particelle: sangue sui colpi a segno, fumo dopo le esplosioni
+// Particles: blood on hits, smoke after explosions
 // ==========================================================================
 
 void on_actor_hit(objtype* ob, int damage)
@@ -4754,7 +4851,7 @@ void on_actor_hit(objtype* ob, int damage)
 		return;
 	}
 
-	// la nuvola va un po' verso il giocatore, cosi' si vede davanti al nemico
+	// the cloud moves slightly towards the player, so it shows in front of the enemy
 	const auto x = ob->x + ((player->x - ob->x) * 0.12);
 	const auto y = ob->y + ((player->y - ob->y) * 0.12);
 
@@ -4766,7 +4863,7 @@ void on_actor_hit(objtype* ob, int damage)
 		case floatingbombobj:
 		case volatiletransportobj:
 		case podobj:
-			bstone_mod_spawn_fx(x, y, 943, 4, 3); // robot: scintille
+			bstone_mod_spawn_fx(x, y, 943, 4, 3); // robots: sparks
 			add_dyn_light(x, y, 2.0, 0.8, 1.0F, 0.7F, 0.3F, 0.08);
 			break;
 
@@ -4775,10 +4872,10 @@ void on_actor_hit(objtype* ob, int damage)
 		case proguardobj:
 		case gen_scientistobj:
 		case goldsternobj:
-			bstone_mod_spawn_fx(x, y, 935, 4, 4); // umani: sangue rosso
+			bstone_mod_spawn_fx(x, y, 935, 4, 4); // humans: red blood
 			break;
 
-		case blakeobj: // creature della mod
+		case blakeobj: // creatures of the mod
 			if (mod_actor_is_machine(ob))
 			{
 				bstone_mod_spawn_fx(x, y, 943, 4, 3);
@@ -4791,7 +4888,7 @@ void on_actor_hit(objtype* ob, int damage)
 			break;
 
 		default:
-			bstone_mod_spawn_fx(x, y, 939, 4, 4); // alieni e mutanti: sangue verde
+			bstone_mod_spawn_fx(x, y, 939, 4, 4); // aliens and mutants: green blood
 			break;
 	}
 }
@@ -4821,12 +4918,12 @@ void on_enemy_shot(double x, double y)
 		gun_flash = std::max(gun_flash, 0.55 * (1.0 - (d / 10.0)));
 	}
 
-	add_dyn_light(x, y, 4.5, 1.3, 1.0F, 0.65F, 0.3F, 0.07); // lampo dell'arma del nemico
+	add_dyn_light(x, y, 4.5, 1.3, 1.0F, 0.65F, 0.3F, 0.07); // flash of the enemy weapon
 }
 
 // ==========================================================================
-// Effetti moderni del renderer hardware: luci dinamiche colorate, foschia,
-// correzione colore, vignettatura e grana (shading mode 2/3 negli shader)
+// Modern effects of the hardware renderer: coloured dynamic lights, haze,
+// colour correction, vignette and grain (shading mode 2/3 in the shaders)
 // ==========================================================================
 
 bool render_fx_enabled()
@@ -4846,7 +4943,7 @@ struct FxLight
 	float r;
 	float g;
 	float b;
-	double priority; // piu' basso = piu' importante
+	double priority; // lower = more important
 };
 
 void collect_fx_lights(std::vector<FxLight>& out)
@@ -4925,25 +5022,25 @@ void collect_fx_lights(std::vector<FxLight>& out)
 
 		if (shape == 917)
 		{
-			// sirena accesa: rosso intermittente
+			// siren on: flashing red
 			const auto pulse = 0.5 + (0.5 * std::sin(t * 7.0));
 			add(x, y, 5.0, 1.4 * pulse, 1.0F, 0.12F, 0.08F, -10.0);
 		}
 		else if (shape == 972 || shape == 975 || shape == 961)
 		{
-			add(x, y, 3.4, 0.55 + (0.08 * std::sin(t * 3.0)), 0.25F, 0.8F, 1.0F, 3.0); // reattore, console, biglietteria
+			add(x, y, 3.4, 0.55 + (0.08 * std::sin(t * 3.0)), 0.25F, 0.8F, 1.0F, 3.0); // reactor, console, ticket office
 		}
 		else if (shape == 978)
 		{
-			add(x, y, 4.0, 0.7 + (0.5 * std::sin(t * 6.0)), 1.0F, 0.12F, 0.1F, -5.0); // ripetitore acceso
+			add(x, y, 4.0, 0.7 + (0.5 * std::sin(t * 6.0)), 1.0F, 0.12F, 0.1F, -5.0); // relay on
 		}
 		else if (shape == 966 || shape == 967)
 		{
-			add(x, y, 2.6, 0.6, shape == 966 ? 1.0F : 0.1F, shape == 966 ? 0.1F : 1.0F, 0.1F, 3.0); // semafori
+			add(x, y, 2.6, 0.6, shape == 966 ? 1.0F : 0.1F, shape == 966 ? 0.1F : 1.0F, 0.1F, 3.0); // traffic lights
 		}
 		else if (shape == 990 || shape == 992 || shape == 998)
 		{
-			add(x, y, 4.2, 0.6, 1.0F, 0.75F, 0.42F, 4.0); // lampadari, lampade, lampioni del giardino
+			add(x, y, 4.2, 0.6, 1.0F, 0.75F, 0.42F, 4.0); // chandeliers, lamps, garden lamp posts
 		}
 		else if (shape == 926)
 		{
@@ -4951,11 +5048,11 @@ void collect_fx_lights(std::vector<FxLight>& out)
 		}
 		else if (shape == SPR_STAT_14 || shape == SPR_STAT_55 || shape == SPR_STAT_56)
 		{
-			add(x, y, 3.2, 0.35, 1.0F, 0.92F, 0.75F, 5.0); // lampade al soffitto
+			add(x, y, 3.2, 0.35, 1.0F, 0.92F, 0.75F, 5.0); // ceiling lamps
 		}
 		else if (shape == SPR_STAT_3 || shape == SPR_STAT_58)
 		{
-			add(x, y, 2.8, 0.4, 1.0F, 0.85F, 0.6F, 5.0); // lampade da terra
+			add(x, y, 2.8, 0.4, 1.0F, 0.85F, 0.6F, 5.0); // floor lamps
 		}
 		else if (shape >= pickup_sprite_first && shape < pickup_sprite_first + pickup_kind_count)
 		{
@@ -4963,7 +5060,7 @@ void collect_fx_lights(std::vector<FxLight>& out)
 
 			if (k == ak_ion || k == ak_rail || k == pickup_grenades)
 			{
-				add(x, y, 1.2, 0.5, 0.3F, 0.9F, 1.0F, 8.0); // le celle brillano un po'
+				add(x, y, 1.2, 0.5, 0.3F, 0.9F, 1.0F, 8.0); // the cells glow a little'
 			}
 			else if (k == ak_pdu)
 			{
@@ -5005,17 +5102,17 @@ void get_render_fx(float fx[19][4], float screen_w, float screen_h)
 		fx[8 + i][3] = 1.0F;
 	}
 
-	const auto outdoor = mod_level_has_elevator_shortcut() && gamestate.episode == 0; // Piano 0 in strada
+	const auto outdoor = mod_level_has_elevator_shortcut() && gamestate.episode == 0; // Floor 0 in the street
 	const auto t = static_cast<float>(SDL_GetTicks() % 100000U) / 1000.0F;
 
-	fx[16][0] = t;          // tempo (grana animata)
-	fx[16][1] = 0.035F;     // grana
-	fx[16][2] = 0.55F;      // vignettatura
-	fx[16][3] = 1.18F;      // saturazione/contrasto
+	fx[16][0] = t;          // time (animated grain)
+	fx[16][1] = 0.035F;     // grain
+	fx[16][2] = 0.55F;      // vignette
+	fx[16][3] = 1.18F;      // saturation/contrast
 
 	fx[17][0] = screen_w;
 	fx[17][1] = screen_h;
-	fx[17][2] = outdoor ? 0.07F : 0.035F; // densita' della foschia per casella
+	fx[17][2] = outdoor ? 0.07F : 0.035F; // haze density per tile
 
 	if (outdoor)
 	{
@@ -5034,12 +5131,12 @@ int siren_red_level(int max_level)
 		return 0;
 	}
 
-	// tinta rossa di fondo costante + lampi forti della sirena
+	// constant red tint + strong siren flashes
 	return static_cast<int>(1.0 + (siren_pulse() * (max_level - 2.2)) + 0.5);
 }
 
 // ==========================================================================
-// Nemici in posizioni diverse
+// Enemies in different positions
 // ==========================================================================
 
 void randomize_enemies(std::uint16_t* plane0, std::uint16_t* plane1)
@@ -5049,13 +5146,13 @@ void randomize_enemies(std::uint16_t* plane0, std::uint16_t* plane1)
 		return;
 	}
 
-	// gruppi di 4 codici (una direzione ciascuno) dei nemici "fermi"
+	// groups of 4 codes (one direction each) of the "idle enemies"
 	static const int groups[] = {
-		108, 144, 180,          // guardie di settore
-		116, 152, 188,          // scienziati
-		126, 162, 198,          // guardie d'elite
+		108, 144, 180,          // sector guards
+		116, 152, 188,          // scientists
+		126, 162, 198,          // elite guards
 		216, 234, 252,          // SWAT
-		260, 278, 296, 328, 346, 364, // sfere/mine fluttuanti
+		260, 278, 296, 328, 346, 364, // spheres/floating mines
 	};
 
 	const auto group_base = [](int code) -> int
@@ -5083,8 +5180,8 @@ void randomize_enemies(std::uint16_t* plane0, std::uint16_t* plane1)
 		}
 	}
 
-	// corsie delle ronde: dalle frecce (90..97) si segue la direzione fino alla freccia
-	// successiva o a un muro; nessun nemico fermo deve finire li' sopra
+	// patrol lanes: from the arrows (90..97) follow the direction up to the next
+	// arrow or a wall; no idle enemy may end up there
 	std::vector<bool> lane(64 * 64, false);
 
 	for (auto i = 0; i < 64 * 64; ++i)
@@ -5137,15 +5234,15 @@ void randomize_enemies(std::uint16_t* plane0, std::uint16_t* plane1)
 
 			if (base < 0 || here < AREATILE || here >= AREATILE + NUMAREAS)
 			{
-				continue; // non e' un nemico fermo, oppure e' in agguato
+				continue; // not an idle enemy, or lying in ambush
 			}
 
 			if ((rng() % 100) < 25)
 			{
-				continue; // qualcuno resta al suo posto
+				continue; // some stay at their post
 			}
 
-			// punti liberi della stessa zona entro 6 caselle
+			// free points of the same area within 6 tiles
 			int candidates[169];
 			auto count = 0;
 
@@ -5162,10 +5259,10 @@ void randomize_enemies(std::uint16_t* plane0, std::uint16_t* plane1)
 
 					if (start_x >= 0 && std::abs(nx - start_x) + std::abs(ny - start_y) < 8)
 					{
-						continue; // mai addosso al giocatore all'inizio
+						continue; // never on top of the player at the start
 					}
 
-					// non davanti a una porta
+					// not in front of a door
 					auto near_door = false;
 
 					for (const auto& d : {std::pair<int, int>{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
@@ -5193,7 +5290,7 @@ void randomize_enemies(std::uint16_t* plane0, std::uint16_t* plane1)
 		}
 	}
 
-	log_line("nemici spostati: " + std::to_string(moved));
+	log_line("enemies moved: " + std::to_string(moved));
 }
 
 bool is_mod_weapon_active()
@@ -5208,14 +5305,14 @@ bool hides_engine_weapon()
 		return true;
 	}
 
-	// armi ridisegnate (solo se la grafica e' installata)
+	// redrawn weapons (only if the artwork is installed)
 	const auto* prefix = engine_weapon_prefix(gamestate.weapon);
 	return prefix != nullptr && bstone_mod_is_aog() && get_sprite(std::string{prefix} + "_0") != nullptr;
 }
 
 void on_ammo_given(int amount)
 {
-	static_cast<void>(amount); // le munizioni ora sono per arma: vedi redirect_give_ammo
+	static_cast<void>(amount); // ammo is now per weapon: see redirect_give_ammo
 }
 
 bool redirect_give_ammo(int amount)
@@ -5367,19 +5464,19 @@ void give_ammo_crate()
 }
 
 // ==========================================================================
-// Piano 0
+// Floor 0
 // ==========================================================================
 
 namespace {
 
 constexpr int mod_level_episode = 0;
-constexpr int mod_level_map = 11;          // slot libero della Missione 1
-constexpr int mod_sprite_first_id = 900;   // sprite nuovi oltre quelli del gioco
-constexpr int mod_sprite_count = 170;      // 916/917 sirena, 918-921 impatto, 922-926 telecamera, 927-934 munizioni, 935-952 particelle,
-											// 955 topo, 956 monitor della sala di controllo (compito 025),
-											// 957-999 arredi (tools/blender/props.py), 1000-1034 creature e veicoli, 1035-1036 cannone rotante e nastro, 1040-1059 arredi di strada, 1060-1065 comandi dell'hangar
-constexpr int mod_static_count = 100;      // solo gli id 900-999 hanno un codice mappa (600-699)
-constexpr int mod_map_code_first = 600;    // codici oggetto nuovi nella mappa
+constexpr int mod_level_map = 11;          // free slot of Mission 1
+constexpr int mod_sprite_first_id = 900;   // new sprites beyond those of the game
+constexpr int mod_sprite_count = 170;      // 916/917 siren, 918-921 impact, 922-926 camera, 927-934 ammo, 935-952 particles,
+											// 955 rat, 956 control room monitor,
+											// 957-999 furniture (tools/blender/props.py), 1000-1034 creatures and vehicles, 1035-1036 rotary cannon and belt, 1040-1059 street furniture, 1060-1065 hangar controls
+constexpr int mod_static_count = 100;      // only ids 900-999 have a map code (600-699)
+constexpr int mod_map_code_first = 600;    // new object codes in the map
 
 int mod_static_base = -1;
 bool pages_patched = false;
@@ -5414,7 +5511,7 @@ std::vector<std::uint8_t> read_file(const std::string& path)
 	return result;
 }
 
-// Livelli del mod (indice globale = episodio * 15 + slot)
+// Mod levels (global index = episode * 15 + slot)
 struct ModLevelInfo
 {
 	int global_index;
@@ -5460,7 +5557,7 @@ const ModLevelInfo* find_mod_level(int global_index)
 	return nullptr;
 }
 
-// nome del piano da mostrare (i livelli del mod hanno un nome loro)
+// floor name to show (mod levels have their own)
 std::string floor_display_name()
 {
 	const auto global = gamestate.episode * levels_per_episode_aog + gamestate.mapon;
@@ -5491,8 +5588,8 @@ bool mod_level_available()
 
 int current_mod_global = -1;
 
-// Texture dei muri specifiche di un livello: maps/map_<n>_walls/page_<p>.raw.
-// Le pagine originali vengono ripristinate quando si cambia livello.
+// Wall textures of a single level: maps/map_<n>_walls/page_<p>.raw.
+// The original pages are restored when the level changes.
 std::map<int, std::vector<std::uint8_t>> level_page_backup;
 std::vector<bool> dirty_wall_pages(256, false);
 
@@ -5547,12 +5644,12 @@ void apply_level_pages(int global_index)
 
 	if (count > 0)
 	{
-		log_line("texture del livello: " + std::to_string(count));
+		log_line("level textures: " + std::to_string(count));
 	}
 }
 
-// Sostituisce in memoria alcune pagine di muri/pavimenti che nessun livello
-// originale usa (muri 27 e 47, texture 19 e 20) con quelle del mod.
+// Replaces in memory some wall/floor pages that no original level
+// uses (walls 27 and 47, textures 19 and 20) with those of the mod.
 void patch_wall_pages()
 {
 	if (pages_patched || globals_page_mgr_get == nullptr)
@@ -5582,12 +5679,12 @@ void patch_wall_pages()
 		}
 	}
 
-	log_line("pagine muri sostituite: " + std::to_string(patched));
+	log_line("wall pages replaced: " + std::to_string(patched));
 }
 
 } // namespace
 
-// --- piano scelto dal menu
+// --- floor chosen from the menu
 int start_floor = -1;
 
 void set_start_floor(int map)
@@ -5599,7 +5696,7 @@ int get_start_level(int episode, int default_level)
 {
 	if (start_floor >= 0)
 	{
-		start_transition_theme = -1; // niente viaggio: si comincia da li'
+		start_transition_theme = -1; // no trip: start from there'
 		return start_floor;
 	}
 
@@ -5613,16 +5710,16 @@ int get_start_level(int episode, int default_level)
 		}
 	}
 
-	// le missioni 2-6 scelte dal menu cominciano col viaggio dalla missione precedente
+	// missions 2-6 chosen from the menu start with the trip from the previous mission
 	start_transition_theme = (bstone_mod_is_aog() && episode >= 1 && episode <= 5) ? episode - 1 : -1;
 
-	// Missione 5: il viaggio lo si pilota dalla plancia del cargo, alla fine del piano 0
+	// Mission 5: the trip is flown from the cargo ship bridge, at the end of floor 0
 	if (episode == 4 && find_mod_level(cargo_global_index) != nullptr)
 	{
 		start_transition_theme = -1;
 	}
 
-	// ogni missione con un "piano 0" del mod parte da li'
+	// every mission with a mod "floor 0" starts there'
 	if (bstone_mod_is_aog() && find_mod_level((episode * levels_per_episode_aog) + 11) != nullptr)
 	{
 		return 11;
@@ -5655,7 +5752,7 @@ void override_map(int global_map_index, std::uint16_t* plane0, std::uint16_t* pl
 		return;
 	}
 
-	// formato .flr di BStone: due piani 64x64 di uint16, ruotati (x esterno)
+	// BStone .flr format: two 64x64 uint16 planes, rotated (x outer)
 	const auto words = reinterpret_cast<const std::uint16_t*>(data.data());
 
 	for (auto x = 0; x < 64; ++x)
@@ -5667,28 +5764,28 @@ void override_map(int global_map_index, std::uint16_t* plane0, std::uint16_t* pl
 		}
 	}
 
-	log_line("caricato il livello del mod " + std::to_string(global_map_index));
+	log_line("loaded the mod level " + std::to_string(global_map_index));
 	randomize_enemies(plane0, plane1);
 }
 
 // ==========================================================================
-// Telecamere di sicurezza e allarmi
+// Security cameras and alarms
 // ==========================================================================
 
 namespace {
 
-constexpr int camera_code = 622;           // codice oggetto nella mappa
-constexpr int cam_sprite_front = 922;      // obiettivo verso il giocatore
+constexpr int camera_code = 622;           // object code in the map
+constexpr int cam_sprite_front = 922;      // lens towards the player
 constexpr int cam_sprite_left = 923;
 constexpr int cam_sprite_right = 924;
 constexpr int cam_sprite_broken = 925;
-constexpr int cam_sprite_alert = 926;      // luce rossa accesa
+constexpr int cam_sprite_alert = 926;      // red light on
 
 struct SecurityCamera
 {
 	int tx = 0;
 	int ty = 0;
-	double facing = 0.0;    // radianti, coordinate del gioco (x est, y sud)
+	double facing = 0.0;    // radians, game coordinates (x east, y south)
 	double phase = 0.0;
 	double detect = 0.0;    // 0..1
 	double alarm_time = 0.0;
@@ -5700,7 +5797,7 @@ std::vector<SecurityCamera> cameras;
 bool cameras_need_rebuild = false;
 double reinforcement_timer = -1.0;
 std::ptrdiff_t reinforcement_cam = -1;
-double camera_meter = 0.0;     // massimo rilevamento per l'indicatore
+double camera_meter = 0.0;     // maximum detection for the indicator
 double alarm_flash = 0.0;
 
 bool is_wall_code(int v)
@@ -5708,7 +5805,7 @@ bool is_wall_code(int v)
 	return v >= 1 && v <= 63;
 }
 
-// telecamere vicino a un muro, rivolte verso la stanza
+// cameras near a wall, facing the room
 void place_cameras()
 {
 	cameras.clear();
@@ -5784,7 +5881,7 @@ void place_cameras()
 				continue;
 			}
 
-			// quanto spazio libero c'e' davanti (verso la stanza)
+			// how much free space is ahead (towards the room)
 			const auto fx = -dirs[wall_dir][0];
 			const auto fy = -dirs[wall_dir][1];
 			auto open = 0;
@@ -5827,13 +5924,13 @@ void place_cameras()
 
 		p1[(c.y * 64) + c.x] = static_cast<std::uint16_t>(camera_code);
 		placed.emplace_back(c.x, c.y);
-		log_line("telecamera a " + std::to_string(c.x) + "," + std::to_string(c.y));
+		log_line("camera at " + std::to_string(c.x) + "," + std::to_string(c.y));
 	}
 
-	log_line("telecamere: " + std::to_string(placed.size()));
+	log_line("cameras: " + std::to_string(placed.size()));
 }
 
-// ricostruisce l'elenco dalle statiche presenti (vale anche per i salvataggi)
+// rebuilds the list from the statics present (works for saves too)
 void rebuild_cameras()
 {
 	cameras_need_rebuild = false;
@@ -5853,7 +5950,7 @@ void rebuild_cameras()
 		cam.broken = s->shapenum == cam_sprite_broken;
 		cam.phase = US_RndT() / 40.0;
 
-		// guarda dalla parte opposta al muro
+		// faces away from the wall
 		static const int dirs[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
 		for (const auto& d : dirs)
@@ -5945,7 +6042,7 @@ void sound_alarm(SecurityCamera& cam)
 	DisplayInfoMsg("ALARM!\rSECURITY ALERTED\rREINFORCEMENTS INCOMING", MP_INTERROGATE, DISPLAY_MSG_STD_TIME * 2, MT_GENERAL);
 	play_blake_line("blake_spotted", 0.0);
 
-	// le guardie vicine corrono verso il giocatore
+	// nearby guards run towards the player
 	auto alerted = 0;
 
 	for (auto ob = player->next; ob != nullptr; ob = ob->next)
@@ -5965,12 +6062,12 @@ void sound_alarm(SecurityCamera& cam)
 
 	reinforcement_timer = 5.0;
 	reinforcement_cam = &cam - cameras.data();
-	log_line("allarme: guardie allertate " + std::to_string(alerted));
+	log_line("alarm: guards alerted " + std::to_string(alerted));
 }
 
 
 // ==========================================================================
-// [mod] Scienziati: alleati che ti vengono incontro e traditori che fanno scattare l'allarme
+// [mod] Scientists: allies who walk to you and traitors who raise the alarm
 // ==========================================================================
 
 struct ScientistInfo
@@ -5984,13 +6081,13 @@ struct ScientistInfo
 	int flee_ty = 0;
 	double alarm_at = 0.0;
 	double last_call = -100.0;
-	bool has_saved_dir = false;  // direzione di marcia sospesa mentre ti guarda
+	bool has_saved_dir = false;  // walking direction suspended while watching you
 	int saved_dir = 0;
 };
 
 std::unordered_map<const objtype*, ScientistInfo> scientists;
 
-// [mod] compito 025: indice globale della stazione metro abbandonata (episodio 2 * 15 + piano 11)
+// [mod] global index of the abandoned metro station (episode 2 * 15 + floor 11)
 constexpr int metro_level_index = 41;
 bool control_room_informants_done = false;
 
@@ -6009,18 +6106,18 @@ bool is_live_informant(const objtype* ob)
 		(ob->flags & FL_FRIENDLY) != 0 && (ob->flags & FL_SHOOTABLE) != 0;
 }
 
-// [mod] compito 025: lo scienziato e' nella sala di controllo della stazione metro?
-// La sala e' l'area 4 della mappa: caselle x 8..15, y 12..17 (tools/artgen/levels/gen_41_metro.py).
+// [mod] is the scientist in the control room of the metro station?
+// The room is area 4 of the map: tiles x 8..15, y 12..17 (tools/artgen/levels/gen_41_metro.py).
 bool in_control_room(const objtype* ob)
 {
 	return current_mod_global == metro_level_index && ob->tilex >= 8 && ob->tilex <= 15 &&
 		ob->tiley >= 12 && ob->tiley <= 17;
 }
 
-// [mod] compito 025: il motore crea gli scienziati informatori a caso (una volta su due), quindi
-// quelli messi dal generatore potrebbero restare dei semplici commessi. Nella sala di controllo del
-// piano 41 devono essere tutti informatori: cosi' ti parlano e, se traditori, fanno scattare l'allarme.
-// Un solo passaggio per piano (il contrassegno si azzera in clear_scientists).
+// [mod] the engine makes informant scientists at random (one time out of two), so
+// those placed by the generator could remain plain clerks. In the control room of
+// floor 41 they must all be informants: they talk to you and, if traitors, raise the alarm.
+// One pass per floor (the mark is reset in clear_scientists).
 void ensure_control_room_informants()
 {
 	if (control_room_informants_done || current_mod_global != metro_level_index || player == nullptr)
@@ -6046,37 +6143,37 @@ ScientistInfo& scientist_info(const objtype* ob)
 	if (!info.is_init)
 	{
 		info.is_init = true;
-		// circa uno su tre e' un traditore (fisso per posizione e piano)
+		// about one in three is a traitor (fixed by position and floor)
 		const auto h = (gamestate.mapon * 131 + ob->tilex * 7 + ob->tiley * 13 + gamestate.episode * 29) % 100;
 		info.is_traitor = h < 32;
 
-		// [mod] compito 025: nella sala di controllo del piano 41 gli scienziati sono SEMPRE traditori:
-		// ti sembrano alleati e poi ti tradiscono. Fuori da quella stanza e dagli altri piani resta
-		// la regola di circa uno su tre qui sopra.
+		// [mod] in the control room of floor 41 the scientists are ALWAYS traitors:
+		// they look like allies and then betray you. Outside that room and on other floors
+		// the rule of about one in three above still applies.
 		if (in_control_room(ob))
 		{
 			info.is_traitor = true;
 		}
 
-		// la prova con BSTONE_MOD_TRAITOR_TEST resta l'ultima parola
+		// the test with BSTONE_MOD_TRAITOR_TEST has the last word
 		if (SDL_getenv("BSTONE_MOD_TRAITOR_TEST") != nullptr)
 		{
 			info.is_traitor = std::string{SDL_getenv("BSTONE_MOD_TRAITOR_TEST")} == "1";
 		}
 
-		// [mod] compito 025: una riga di log per ogni scienziato con la sua condizione
+		// [mod] one log line for each scientist with its condition
 		if (debug_enabled())
 		{
-			log_line("scienziato in " + std::to_string(ob->tilex) + "," + std::to_string(ob->tiley) +
-				(in_control_room(ob) ? " sala di controllo piano 41: " : " (fuori dalla sala di controllo): ") +
-				(info.is_traitor ? "traditore" : "alleato"));
+			log_line("scientist at " + std::to_string(ob->tilex) + "," + std::to_string(ob->tiley) +
+				(in_control_room(ob) ? " control room floor 41: " : " (outside the control room): ") +
+				(info.is_traitor ? "traitor" : "ally"));
 		}
 	}
 
 	return info;
 }
 
-// una guardia tranquilla tiene d'occhio lo scienziato?
+// is a calm guard watching the scientist?
 bool guard_watching(objtype* sci)
 {
 	for (auto* ob = player->next; ob != nullptr; ob = ob->next)
@@ -6097,15 +6194,15 @@ void scientist_message(const char* text)
 }
 
 // --------------------------------------------------------------------------
-// Squadra di soldati: arriva dopo l'allarme, nasce fuori vista e segue la strada piu' breve verso il giocatore
-// (le guardie del gioco originale vanno dritte e si fermano contro i muri).
+// Squad of soldiers: arrives after the alarm, spawns out of sight and takes the shortest way to the player
+// (the guards of the original game walk straight and stop against walls).
 // --------------------------------------------------------------------------
 
 std::vector<const objtype*> squad;
 double squad_timer = -1.0;
 double squad_cooldown = 0.0;
 int squad_tries = 0;
-int squad_min_steps = 8;        // distanza minima da cui arrivano, in passi
+int squad_min_steps = 8;        // minimum distance they come from, in steps
 double squad_map_age = 100.0;
 std::int16_t squad_map[MAPSIZE][MAPSIZE];
 
@@ -6117,7 +6214,7 @@ void clear_squad()
 	squad_map_age = 100.0;
 }
 
-// distanza in passi da ogni casella al giocatore; le porte chiuse a chiave non si passano
+// distance in steps from every tile to the player; locked doors cannot be crossed
 void build_squad_map()
 {
 	for (auto& column : squad_map)
@@ -6159,12 +6256,12 @@ void build_squad_map()
 			}
 			else if (tile != 0 || actorat[nx][ny] == reinterpret_cast<objtype*>(static_cast<std::uintptr_t>(1)))
 			{
-				continue; // muro o arredo
+				continue; // wall or furniture
 			}
 
 			if (ElevatorFloor(static_cast<std::int8_t>(nx), static_cast<std::int8_t>(ny)))
 			{
-				continue; // il motore non lascia entrare i nemici negli ascensori
+				continue; // the engine does not let enemies into elevators
 			}
 
 			squad_map[nx][ny] = static_cast<std::int16_t>(squad_map[x][y] + 1);
@@ -6209,7 +6306,7 @@ int spawn_squad(int count)
 			break;
 		}
 
-		// arrivano insieme: tutti vicini al primo
+		// they arrive together: all close to the first one
 		if (done > 0 && std::abs(s.x - first.x) + std::abs(s.y - first.y) > 6)
 		{
 			continue;
@@ -6229,7 +6326,7 @@ int spawn_squad(int count)
 			continue;
 		}
 
-		new_actor->active = ac_yes; // altrimenti il motore lo tiene fermo finche' non si apre la porta
+		new_actor->active = ac_yes; // otherwise the engine keeps it still until the door opens
 		FirstSighting(new_actor);
 		squad.push_back(new_actor);
 		first = done == 0 ? s : first;
@@ -6248,11 +6345,11 @@ int spawn_squad(int count)
 			}
 		}
 
-		log_line("squadra: nessun posto, caselle collegate a Blake " + std::to_string(reached) + ", posizione " +
+		log_line("squad: no spot, tiles connected to Blake " + std::to_string(reached) + ", position " +
 			std::to_string(player->tilex) + "," + std::to_string(player->tiley));
 	}
 
-	log_line("squadra: " + std::to_string(done) + " soldati, a " + std::to_string(done > 0 ? squad_map[first.x][first.y] : 0) + " passi");
+	log_line("squad: " + std::to_string(done) + " soldiers, at " + std::to_string(done > 0 ? squad_map[first.x][first.y] : 0) + " steps");
 	return done;
 }
 
@@ -6291,7 +6388,7 @@ void update_squad(double dt)
 		}
 		else if (squad_tries < 40)
 		{
-			// Blake e' chiuso dove i soldati non arrivano (un ascensore, una stanza a chiave): riprovano finche' non esce
+			// Blake is shut where soldiers cannot get (an elevator, a locked room): they retry until he comes out
 			++squad_tries;
 			squad_timer = 1.5;
 		}
@@ -6302,7 +6399,7 @@ bool squad_direction_impl(objtype* ob, int& dir)
 {
 	if (squad.empty() || player == nullptr || std::find(squad.begin(), squad.end(), ob) == squad.end() || clear_line(ob->x, ob->y, player->x, player->y))
 	{
-		return false; // con il bersaglio in vista combattono come le altre guardie
+		return false; // with the target in sight they fight like the other guards
 	}
 
 	if (squad_map_age > 0.4)
@@ -6346,18 +6443,18 @@ void traitor_alarm(objtype* sci)
 		if (is_human_guard(ob) && is_alive_enemy(ob) && (ob->flags & FL_ATTACKMODE) == 0 &&
 			std::hypot(ob->x - sci->x, ob->y - sci->y) < 14.0)
 		{
-			ob->active = ac_yes; // senza, chi sta oltre una porta chiusa resterebbe fermo
+			ob->active = ac_yes; // without this, anyone beyond a closed door would stand still
 			FirstSighting(ob);
 		}
 	}
 
 	call_squad(3.5);
-	log_line("traditore: allarme");
+	log_line("traitor: alarm");
 }
 
 void squad_test()
 {
-	// prova: Blake in una casella precisa di qualunque piano (BSTONE_MOD_POS="x,y,angolo"), per le foto di confronto
+	// test: Blake on a precise tile of any floor (BSTONE_MOD_POS="x,y,angle"), for comparison screenshots
 	if (const auto* pos = SDL_getenv("BSTONE_MOD_POS"))
 	{
 		static auto placed = -1;
@@ -6378,7 +6475,7 @@ void squad_test()
 		}
 	}
 
-	// prova: allarme dell'impostore dopo 3 secondi (BSTONE_MOD_SQUAD_TEST), con la distanza dei soldati nel registro
+	// test: impostor alarm after 3 seconds (BSTONE_MOD_SQUAD_TEST), with the soldiers' distance in the log
 	if (SDL_getenv("BSTONE_MOD_SQUAD_TEST") != nullptr)
 	{
 		static auto fired = false;
@@ -6390,7 +6487,7 @@ void squad_test()
 			fired = true;
 			build_squad_map();
 
-			// il salto di prova (BSTONE_MOD_GOTO) puo' lasciare Blake in un muro: lo si porta dov'e' una guardia
+			// the test jump (BSTONE_MOD_GOTO) can leave Blake in a wall: move him to where a guard is
 			for (auto* ob = player->next; ob != nullptr && std::count_if(&squad_map[0][0], &squad_map[0][0] + MAPSIZE * MAPSIZE, [](std::int16_t v) { return v >= 0; }) < 60; ob = ob->next)
 			{
 				if (is_alive_enemy(ob) && tilemap[ob->tilex][ob->tiley] == 0)
@@ -6410,7 +6507,7 @@ void squad_test()
 		if (!squad.empty() && stealth_clock > next_log)
 		{
 			next_log = stealth_clock + 1.0;
-			auto text = std::string{"prova: passi dal giocatore"};
+			auto text = std::string{"test: steps from the player"};
 			auto near = false;
 
 			for (const auto* ob : squad)
@@ -6424,7 +6521,7 @@ void squad_test()
 					const auto ny = ob->tiley + (dir == south ? 1 : dir == north ? -1 : 0);
 					const auto* other = actorat[nx][ny];
 					const auto raw = reinterpret_cast<std::uintptr_t>(other);
-					text += "(" + std::to_string(nx) + "," + std::to_string(ny) + (raw == 0 ? "" : raw < 256 ? " cod " + std::to_string(raw) : " classe " + std::to_string(static_cast<int>(other->obclass))) + ")";
+					text += "(" + std::to_string(nx) + "," + std::to_string(ny) + (raw == 0 ? "" : raw < 256 ? " cod " + std::to_string(raw) : " class " + std::to_string(static_cast<int>(other->obclass))) + ")";
 				}
 				near = near || clear_line(ob->x, ob->y, player->x, player->y);
 			}
@@ -6475,8 +6572,8 @@ int scientist_behavior_impl(objtype* ob, int& tx, int& ty, bool is_standing)
 	const auto now = stealth_clock;
 	const auto d = std::hypot(player->x - ob->x, player->y - ob->y);
 
-	// girarsi verso qualcosa senza perdere la marcia: chi cammina conserva la direzione
-	// (cambiarla a meta' casella lo farebbe passare attraverso i muri)
+	// turning towards something without losing the walk: walkers keep their direction
+	// (changing it halfway through a tile would send them through walls)
 	auto face = [&](double px, double py) {
 		if (!is_standing && !info.has_saved_dir)
 		{
@@ -6497,7 +6594,7 @@ int scientist_behavior_impl(objtype* ob, int& tx, int& ty, bool is_standing)
 		}
 	};
 
-	// il traditore, dopo averti parlato, va verso le guardie
+	// after talking to you, the traitor walks to the guards
 	if (info.fleeing)
 	{
 		if (is_standing)
@@ -6517,7 +6614,7 @@ int scientist_behavior_impl(objtype* ob, int& tx, int& ty, bool is_standing)
 		return 0;
 	}
 
-	// vicino: ti parla
+	// near: talks to you
 	if (d < 1.8)
 	{
 		face(player->x, player->y);
@@ -6526,7 +6623,7 @@ int scientist_behavior_impl(objtype* ob, int& tx, int& ty, bool is_standing)
 
 		if (info.is_traitor)
 		{
-			// verso la guardia piu' vicina, o lontano da te
+			// towards the nearest guard, or away from you
 			info.fleeing = true;
 			info.alarm_at = now + 6.0;
 			auto best = 1e9;
@@ -6571,7 +6668,7 @@ int scientist_behavior_impl(objtype* ob, int& tx, int& ty, bool is_standing)
 
 	if (!info.is_traitor && watched)
 	{
-		// l'alleato non si espone davanti alle guardie
+		// the ally does not expose himself in front of guards
 		if (d < 4.0 && now - info.last_call > 7.0)
 		{
 			info.last_call = now;
@@ -6585,7 +6682,7 @@ int scientist_behavior_impl(objtype* ob, int& tx, int& ty, bool is_standing)
 	if (d < 5.0 && now - info.last_call > 8.0)
 	{
 		info.last_call = now;
-		// il traditore ha fretta anche se le guardie guardano: e' l'indizio
+		// the traitor hurries even when guards are watching: that is the clue
 		scientist_message(info.is_traitor ? "SCIENTIST:\r BLAKE! QUICK, COME HERE!" : "SCIENTIST:\r PSST... BLAKE!\r OVER HERE!");
 	}
 
@@ -6595,14 +6692,14 @@ int scientist_behavior_impl(objtype* ob, int& tx, int& ty, bool is_standing)
 		return 1;
 	}
 
-	// cammina verso di te con la sua direzione di marcia (le svolte solo al centro delle caselle)
+	// walks towards you with his walking direction (turns only at tile centres)
 	restore_dir();
 	tx = player->tilex;
 	ty = player->tiley;
 	return 2;
 }
 
-// rinforzi: arrivano qualche secondo dopo l'allarme, lontano dal giocatore
+// reinforcements: they arrive a few seconds after the alarm, far from the player
 int spawn_reinforcements(const SecurityCamera& cam)
 {
 	const auto count = gamestate.difficulty >= gd_hard ? 2 : 1;
@@ -6650,7 +6747,7 @@ int spawn_reinforcements(const SecurityCamera& cam)
 		}
 	}
 
-	log_line("rinforzi arrivati: " + std::to_string(spawned));
+	log_line("reinforcements arrived: " + std::to_string(spawned));
 	return spawned;
 }
 
@@ -6672,7 +6769,7 @@ void update_cameras(double dt)
 		{
 			if (spawn_reinforcements(cameras[static_cast<std::size_t>(reinforcement_cam)]) == 0)
 			{
-				call_squad(0.5); // nessun posto in vista della telecamera: arrivano dalle altre stanze
+				call_squad(0.5); // no spot in view of the camera: they come from the other rooms
 			}
 		}
 	}
@@ -6682,8 +6779,8 @@ void update_cameras(double dt)
 		return;
 	}
 
-	constexpr auto sweep = 0.9;          // +/- 51 gradi
-	constexpr auto half_cone = 0.5;      // +/- 29 gradi
+	constexpr auto sweep = 0.9;          // +/- 51 degrees
+	constexpr auto half_cone = 0.5;      // +/- 29 degrees
 	constexpr auto range = 7.5;
 
 	for (auto& cam : cameras)
@@ -6741,7 +6838,7 @@ void update_cameras(double dt)
 
 		camera_meter = std::max(camera_meter, cam.detect);
 
-		// sprite: la telecamera "guarda" a sinistra, a destra o verso di noi
+		// sprite: the camera "looks" left, right or towards us
 		auto sprite = cam_sprite_front;
 
 		if (cam.alarm_time > 0.0 || cam.detect > 0.05)
@@ -6750,7 +6847,7 @@ void update_cameras(double dt)
 		}
 		else if (std::abs(diff) > 0.35)
 		{
-			// diff > 0: il giocatore e' a sinistra della direzione dell'obiettivo
+			// diff > 0: the player is left of the lens direction
 			sprite = diff > 0.0 ? cam_sprite_right : cam_sprite_left;
 		}
 
@@ -6759,7 +6856,7 @@ void update_cameras(double dt)
 	}
 }
 
-// colpo che passa vicino a una telecamera: true se l'ha distrutta
+// shot passing near a camera: true if it destroyed it
 bool camera_hit_at(double x, double y)
 {
 	for (auto& cam : cameras)
@@ -6795,7 +6892,7 @@ void draw_camera_meter()
 {
 	if (fullview_active())
 	{
-		return; // in visuale piena lo mostra l'occhio dell'interfaccia HD
+		return; // in full view the eye of the HD interface shows it
 	}
 
 	if (camera_meter <= 0.01 && alarm_flash <= 0.0)
@@ -6812,7 +6909,7 @@ void draw_camera_meter()
 
 	if (alarm_flash > 0.0)
 	{
-		// allarme: barra rossa lampeggiante
+		// alarm: flashing red bar
 		if (std::fmod(alarm_flash, 0.3) < 0.18)
 		{
 			for (auto y = 0; y < 5; ++y)
@@ -6827,7 +6924,7 @@ void draw_camera_meter()
 		return;
 	}
 
-	// occhio stilizzato + barra di rilevamento
+	// stylised eye + detection bar
 	for (auto x = -4; x <= 4; ++x)
 	{
 		const auto h = 2 - (std::abs(x) / 2);
@@ -6850,7 +6947,7 @@ void draw_camera_meter()
 
 namespace {
 
-// Musica dinamica: la traccia di combattimento sale quando i nemici ci attaccano
+// Dynamic music: the combat track rises when enemies attack us
 void update_combat_music(double dt)
 {
 	auto fighting = alarm_flash > 0.0;
@@ -6877,7 +6974,7 @@ void update_combat_music(double dt)
 	const auto target = combat_hold > 0.0 ? 1.0 : 0.0;
 	const auto old_mix = combat_mix;
 
-	// entra in 1,5 s, esce lentamente in 5 s
+	// fades in over 1.5 s, slowly out over 5 s
 	combat_mix += target > combat_mix ? std::min(target - combat_mix, dt / 1.5) : -std::min(combat_mix - target, dt / 5.0);
 
 	if (std::abs(combat_mix - old_mix) > 0.0005)
@@ -6887,7 +6984,7 @@ void update_combat_music(double dt)
 	}
 }
 
-// Battute di Blake (sfx/blake_*.ogg): una alla volta, ciascuna con un tempo minimo di ripetizione
+// Blake's lines (sfx/blake_*.ogg): one at a time, each with a minimum repeat time
 void play_blake_line(const char* name, double cooldown)
 {
 	const auto it = blake_last.find(name);
@@ -6913,7 +7010,7 @@ void play_blake_line(const char* name, double cooldown)
 
 namespace {
 
-// Temporale al Piano 0: pioggia, lampi e tuoni
+// Storm on Floor 0: rain, lightning and thunder
 struct RainDrop
 {
 	double x;
@@ -6938,7 +7035,7 @@ bool weather_active()
 
 bool weather_outdoors()
 {
-	return weather_active() && player->areanumber > 1;   // 0 ascensore, 1 atrio dello STAR
+	return weather_active() && player->areanumber > 1;   // 0 elevator, 1 STAR lobby
 }
 
 void update_weather(double dt)
@@ -6980,7 +7077,7 @@ void update_weather(double dt)
 
 	set_key_gain(key_rain, outdoors ? 0.38F : 0.12F);
 
-	// gocce: inizializzazione e movimento (si spostano quando ci si gira)
+	// drops: setup and movement (they shift when you turn)
 	if (rain.empty())
 	{
 		for (auto i = 0; i < 150; ++i)
@@ -7013,7 +7110,7 @@ void update_weather(double dt)
 		if (d.x >= vga_ref_width) { d.x -= vga_ref_width; }
 	}
 
-	// fulmini
+	// lightning
 	lightning = std::max(0.0, lightning - (dt / 0.18));
 
 	if (lightning_second > 0.0)
@@ -7084,7 +7181,7 @@ double lightning_level()
 namespace {
 
 // ==========================================================================
-// Guardie piu' sveglie: chiamata radio da ferite, compagni caduti, chiacchiere
+// Smarter guards: radio call when wounded, fallen comrades, chatter
 // ==========================================================================
 
 struct EnemyMemory
@@ -7143,7 +7240,7 @@ void update_enemy_ai(double dt)
 		bodies.clear();
 	}
 
-	// stato delle guardie umane
+	// state of human guards
 	for (auto ob = player->next; ob != nullptr; ob = ob->next)
 	{
 		if (!is_human_guard(ob))
@@ -7169,14 +7266,14 @@ void update_enemy_ai(double dt)
 
 		if (!mem.alive && is_alive_enemy(ob))
 		{
-			// slot riutilizzato da un nuovo nemico (rinforzi): memoria nuova
+			// slot reused by a new enemy (reinforcements): fresh memory
 			mem = EnemyMemory{};
 			mem.start_hp = ob->hitpoints;
 		}
 
 		if (mem.alive && !is_alive_enemy(ob))
 		{
-			// caduto: il corpo puo' essere scoperto dai compagni
+			// down: the body can be found by comrades
 			mem.alive = false;
 			bodies.push_back(Body{ob->x, ob->y, 0.0, false});
 			continue;
@@ -7187,7 +7284,7 @@ void update_enemy_ai(double dt)
 			continue;
 		}
 
-		// ferita grave: chiamata radio ai rinforzi (non sempre)
+		// serious wound: radio call for reinforcements (not always)
 		if (!mem.radio_done && (ob->flags & FL_ATTACKMODE) != 0 && ob->hitpoints * 2 < mem.start_hp)
 		{
 			mem.radio_done = true;
@@ -7201,7 +7298,7 @@ void update_enemy_ai(double dt)
 		}
 	}
 
-	// compagni caduti scoperti da chi passa
+	// fallen comrades found by those passing by
 	for (auto& body : bodies)
 	{
 		if (body.discovered)
@@ -7242,7 +7339,7 @@ void update_enemy_ai(double dt)
 		}
 	}
 
-	// chiacchiere tra guardie tranquille
+	// chatter between calm guards
 	chat_timer -= dt;
 
 	if (chat_timer > 0.0)
@@ -7291,15 +7388,15 @@ void update_enemy_ai(double dt)
 } // namespace
 
 // ==========================================================================
-// Ronde vive: pause agli angoli del percorso e chiacchiere a coppie
+// Living patrols: pauses at path corners and chats in pairs
 //
-// Il motore (T_Path in 3d_act2.cpp) fa camminare le guardie "patrol" in linea
-// retta e le fa svoltare sulle frecce del piano oggetti (ICONARROWS = 90 +
-// direzione a 8 vie): le frecce stanno solo nei vertici della ronda, quindi una
-// guardia ferma al centro di una casella con la freccia e' a un angolo.
-// Qui la guardia si ferma per 5-10 secondi e si guarda attorno; ogni tanto due
-// guardie vicine si fermano insieme e una delle due dice una battuta.
-// Non tocca lo stealth: nessun rumore, nessun allarme, nessuno stato cambiato.
+// The engine (T_Path in 3d_act2.cpp) walks "patrol" guards in a straight
+// line and turns them on the arrows of the object plane (ICONARROWS = 90 +
+// 8-way direction): arrows are only at the patrol corners, so a guard
+// standing at the centre of a tile with an arrow is at a corner.
+// Here the guard stops for 5-10 seconds and looks around; now and then two
+// nearby guards stop together and one of them says a line.
+// Stealth is untouched: no noise, no alarm, no state changed.
 // ==========================================================================
 
 namespace {
@@ -7307,35 +7404,35 @@ namespace {
 struct PatrolPause
 {
 	bool active = false;
-	double until = 0.0;      // quando la guardia riparte (secondi di gioco)
-	dirtype walk_dir = east;  // direzione del tratto, da riprendere a fine pausa
-	bool at_center = false;   // ferma al centro della casella: puo' girarsi
+	double until = 0.0;      // when the guard leaves again (seconds of play)
+	dirtype walk_dir = east;  // direction of the stretch, resumed after the pause
+	bool at_center = false;   // standing at the tile centre: may turn
 	int tx = -1;
 	int ty = -1;
-	bool chatting = false;    // ferma per una chiacchiera con la guardia vicina
-	double last_at = -100.0;  // inizio dell'ultima pausa (distanzia le pause)
+	bool chatting = false;    // standing for a chat with the nearby guard
+	double last_at = -100.0;  // start of the last pause (spaces the pauses)
 };
 
-// Attenzione: le chiavi sono puntatori agli attori. Si usano solo con puntatori
-// vivi presi dalla lista del motore, mai dopo (il motore riusa gli slot).
+// Careful: the keys are pointers to actors. Use them only with live pointers
+// taken from the engine list, never later (the engine reuses the slots).
 std::map<const objtype*, PatrolPause> patrol_pauses;
 
-// Finestre delle chiacchiere: una ogni 15-25 secondi, con il 30% di probabilita'
-// che in quella finestra le guardie parlino (decisa all'inizio della finestra).
+// Chat windows: one every 15-25 seconds, with a 30% chance'
+// that guards talk in that window (decided when the window opens).
 double patrol_chat_window_end = 10.0;
 bool patrol_chat_wants = false;
-double patrol_chat_check_at = 0.0;  // la ricerca della coppia va 4 volte al secondo
+double patrol_chat_check_at = 0.0;  // the search for a pair runs 4 times per second
 bool patrol_chat_playing = false;
-double patrol_chat_until = 0.0;  // fine della battuta in corso
+double patrol_chat_until = 0.0;  // end of the current line
 
-// Le battute delle chiacchiere: file gia' presenti in bstone_mod/sfx (le voci
-// delle guardie stanno la', in voices/ ci sono informatori e civili).
+// Chat lines: files already in bstone_mod/sfx (guard voices
+// are there, voices/ holds informants and civilians).
 const char* const patrol_chat_lines[] = {"en_chat_1a", "en_chat_2a", "en_chat_3a", "en_chat_4a", "en_mutter_2"};
 constexpr int patrol_chat_line_count = 5;
-constexpr double patrol_chat_seconds = 4.5;  // quanto stanno ferme a parlare
+constexpr double patrol_chat_seconds = 4.5;  // how long they stand talking
 
-// Generatore casuale delle ronde: seme fisso, cosi' le prove sono riproducibili.
-// BSTONE_MOD_SEED lo cambia (0 = sequenza tutta nuova a ogni avvio).
+// Random generator of the patrols: fixed seed, so tests can be repeated.
+// BSTONE_MOD_SEED changes it (0 = new sequence at every start).
 std::mt19937& patrol_rng()
 {
 	static std::mt19937 rng{[]() -> std::uint32_t {
@@ -7372,7 +7469,7 @@ int patrol_random_int(int count)
 	return std::uniform_int_distribution<int>{0, count - 1}(patrol_rng());
 }
 
-// Indice della guardia nella lista degli attori: serve ai log di prova.
+// Index of the guard in the actor list: used by the test logs.
 int patrol_actor_index(const objtype* ob)
 {
 	if (player == nullptr)
@@ -7395,10 +7492,10 @@ int patrol_actor_index(const objtype* ob)
 	return -1;
 }
 
-// Guardia umana viva, calma e in ronda (il suo stato pensa con T_Path).
-// Le ronde del motore alternano cornici con T_Path e cornici senza funzione think
-// (s_rent_path1s e simili): chi e' gia' fermo in una pausa vale comunque come
-// guardia in ronda, altrimenti la chiacchiera si interromperebbe da sola.
+// Human guard alive, calm and on patrol (its state thinks with T_Path).
+// Engine patrols alternate frames with T_Path and frames without a think function
+// (s_rent_path1s and similar): a guard already paused still counts as
+// on patrol, otherwise the chat would interrupt itself.
 bool patrol_actor_ok(const objtype* ob)
 {
 	if (ob == nullptr || player == nullptr || !bstone_mod_is_aog())
@@ -7436,13 +7533,13 @@ bool patrol_actor_ok(const objtype* ob)
 	return it != patrol_pauses.cend() && it->second.active;
 }
 
-// La guardia e' al centro della casella? (si gira solo li', altrimenti attraversa i muri)
+// Is the guard at the tile centre? (it turns only there, otherwise it crosses walls)
 bool patrol_at_center(const objtype* ob, int tx, int ty)
 {
 	return std::abs(ob->x - (tx + 0.5)) < 0.02 && std::abs(ob->y - (ty + 0.5)) < 0.02;
 }
 
-// La casella (tx, ty) ha una freccia del percorso? (i vertici della ronda)
+// Does tile (tx, ty) have a path arrow? (the patrol corners)
 bool patrol_on_corner(int tx, int ty)
 {
 	if (tx < 0 || ty < 0 || tx >= MAPSIZE || ty >= MAPSIZE)
@@ -7474,7 +7571,7 @@ void start_patrol_pause(objtype* ob, double seconds, int tx, int ty, bool chatti
 	st.last_at = stealth_clock;
 }
 
-// Toglie il segno della chiacchiera alle guardie ferme della lista viva.
+// Removes the chat mark from the idle guards of the live list.
 void clear_patrol_chatting()
 {
 	if (player == nullptr)
@@ -7493,7 +7590,7 @@ void clear_patrol_chatting()
 	}
 }
 
-// why == nullptr: la battuta e' finita da sola, nessun log.
+// why == nullptr: the line ended by itself, no log.
 void stop_patrol_chat(const char* why)
 {
 	if (!patrol_chat_playing)
@@ -7508,7 +7605,7 @@ void stop_patrol_chat(const char* why)
 
 	if (why != nullptr && debug_enabled())
 	{
-		log_line(std::string{"chiacchiera interrotta: "} + why);
+		log_line(std::string{"chat interrupted: "} + why);
 	}
 }
 
@@ -7525,9 +7622,9 @@ void clear_patrol_behavior()
 
 } // namespace
 
-// Chiamate dal motore (3d_act2.cpp, T_Path): la guardia e' appena arrivata al
-// centro della casella (arrived_tx, arrived_ty) e SelectPathDir le ha gia'
-// assegnato la direzione del tratto nuovo. True = pausa iniziata, resta ferma.
+// Called by the engine (3d_act2.cpp, T_Path): the guard has just reached the
+// tile centre (arrived_tx, arrived_ty) and SelectPathDir has already given it'
+// the direction of the new stretch. True = pause started, stays still.
 bool patrol_corner_arrived(objtype* ob, int arrived_tx, int arrived_ty)
 {
 	if (!patrol_actor_ok(ob) || !patrol_at_center(ob, arrived_tx, arrived_ty) || !patrol_on_corner(arrived_tx, arrived_ty))
@@ -7542,13 +7639,13 @@ bool patrol_corner_arrived(objtype* ob, int arrived_tx, int arrived_ty)
 		return true;
 	}
 
-	// due pause troppo vicine: la ronda non deve diventare una processione
+	// two pauses too close together: the patrol must not become a procession
 	if (stealth_clock - st.last_at < 12.0)
 	{
 		return false;
 	}
 
-	// un angolo ogni tanto (meta' delle volte), sempre con pause di 5-10 secondi
+	// a corner now and then (half of the times), always with 5-10 second pauses
 	if (patrol_random(0.0, 1.0) > 0.5)
 	{
 		return false;
@@ -7559,14 +7656,14 @@ bool patrol_corner_arrived(objtype* ob, int arrived_tx, int arrived_ty)
 
 	if (debug_enabled())
 	{
-		log_line("pausa t=" + patrol_number(stealth_clock, 1) + ": guardia " + std::to_string(patrol_actor_index(ob)) + " in " +
-			std::to_string(arrived_tx) + "," + std::to_string(arrived_ty) + " per " + patrol_number(seconds, 1) + " s");
+		log_line("pause t=" + patrol_number(stealth_clock, 1) + ": guard " + std::to_string(patrol_actor_index(ob)) + " in " +
+			std::to_string(arrived_tx) + "," + std::to_string(arrived_ty) + " for " + patrol_number(seconds, 1) + " s");
 	}
 
 	return true;
 }
 
-// Chiamata dal motore in cima a T_Path: true = la guardia resta ferma.
+// Called by the engine at the top of T_Path: true = the guard stays still.
 bool patrol_hold(objtype* ob)
 {
 	if (ob == nullptr || player == nullptr)
@@ -7599,7 +7696,7 @@ bool patrol_hold(objtype* ob)
 	{
 		if (st.at_center)
 		{
-			ob->dir = st.walk_dir; // riprende il tratto nella direzione giusta
+			ob->dir = st.walk_dir; // resumes the stretch in the right direction
 		}
 
 		st.active = false;
@@ -7607,7 +7704,7 @@ bool patrol_hold(objtype* ob)
 		return false;
 	}
 
-	// ferma al centro: si guarda attorno, tornando alla direzione del tratto
+	// standing at the centre: looks around, returning to the stretch direction
 	if (st.at_center)
 	{
 		static const int sweep[] = {0, 1, 2, 1, 0, -1, -2, -1};
@@ -7619,8 +7716,8 @@ bool patrol_hold(objtype* ob)
 	return true;
 }
 
-// Ogni 15-25 secondi, con probabilita' del 30%, due guardie vicine in ronda si
-// fermano insieme e una delle due dice una battuta.
+// Every 15-25 seconds, with a 30% chance, two nearby guards on patrol
+// stop together and one of them says a line.
 void update_patrol_chat()
 {
 	if (!bstone_mod_is_aog() || player == nullptr)
@@ -7630,14 +7727,14 @@ void update_patrol_chat()
 
 	if (patrol_chat_playing)
 	{
-		// battuta finita
+		// line finished
 		if (stealth_clock >= patrol_chat_until)
 		{
 			stop_patrol_chat(nullptr);
 			return;
 		}
 
-		// se una delle due guardie viene allertata, la battuta si ferma subito
+		// if either guard is alerted, the line stops at once
 		for (auto* g = player->next; g != nullptr; g = g->next)
 		{
 			const auto entry = patrol_pauses.find(g);
@@ -7649,15 +7746,15 @@ void update_patrol_chat()
 
 			if ((g->flags & FL_ATTACKMODE) != 0 || (g->flags & FL_SHOOTABLE) == 0 || g->hitpoints <= 0)
 			{
-				stop_patrol_chat("guardia allertata");
+				stop_patrol_chat("guard alerted");
 				break;
 			}
 		}
 
-		return; // una chiacchiera per volta
+		return; // one chat at a time
 	}
 
-	// la coppia si cerca 4 volte al secondo, non a ogni fotogramma
+	// the pair is searched 4 times per second, not at every frame
 	if (stealth_clock < patrol_chat_check_at)
 	{
 		return;
@@ -7665,7 +7762,7 @@ void update_patrol_chat()
 
 	patrol_chat_check_at = stealth_clock + 0.25;
 
-	// finestra nuova: 15-25 secondi, con il 30% di probabilita' di parlare
+	// new window: 15-25 seconds, with a 30% chance of talking
 	if (stealth_clock >= patrol_chat_window_end)
 	{
 		patrol_chat_window_end = stealth_clock + patrol_random(15.0, 25.0);
@@ -7700,7 +7797,7 @@ void update_patrol_chat()
 		}
 	}
 
-	// nessuna coppia vicina in questo momento: si riprova fino a fine finestra
+	// no close pair right now: retry until the window ends
 	if (a == nullptr || b == nullptr)
 	{
 		return;
@@ -7717,18 +7814,18 @@ void update_patrol_chat()
 	patrol_chat_playing = true;
 	patrol_chat_until = stealth_clock + patrol_chat_seconds;
 	patrol_chat_wants = false;
-	patrol_chat_window_end = stealth_clock + patrol_random(15.0, 25.0); // niente battute a raffica
+	patrol_chat_window_end = stealth_clock + patrol_random(15.0, 25.0); // no lines back to back
 
 	if (debug_enabled())
 	{
-		log_line("chiacchiera t=" + patrol_number(stealth_clock, 1) + ": guardia " + std::to_string(patrol_actor_index(a)) + " e guardia " +
+		log_line("chat t=" + patrol_number(stealth_clock, 1) + ": guard " + std::to_string(patrol_actor_index(a)) + " and guard " +
 			std::to_string(patrol_actor_index(b)) + " a " + patrol_number(std::hypot(a->x - b->x, a->y - b->y), 1) +
-			" caselle, battuta " + std::to_string(line) + " (" + patrol_chat_lines[line] + ")");
+			" tiles, line " + std::to_string(line) + " (" + patrol_chat_lines[line] + ")");
 	}
 }
 
 // ==========================================================================
-// Impatto dei proiettili che non vanno a segno
+// Impact of bullets that miss
 // ==========================================================================
 
 void on_shot_missed()
@@ -7759,7 +7856,7 @@ void on_shot_missed()
 			break;
 		}
 
-		// telecamera colpita lungo la traiettoria
+		// camera hit along the path
 		if (camera_hit_at(nx, ny))
 		{
 			return;
@@ -7771,7 +7868,7 @@ void on_shot_missed()
 		{
 			if ((tile & 0x80) != 0)
 			{
-				// porta: si colpisce il pannello al centro della casella, se non e' aperta
+				// door: the panel at the tile centre is hit, if it is not open
 				const auto door = tile & 0x3F;
 				const auto& d = doorobjlist[door];
 				const auto open = doorposition[door] > 0.7;
@@ -7791,7 +7888,7 @@ void on_shot_missed()
 		}
 		else if (actorat[tx][ty] == reinterpret_cast<objtype*>(1))
 		{
-			// oggetto che blocca (barile, colonna, auto...): si colpisce la sua sagoma
+			// blocking object (barrel, column, car...): its outline is hit
 			if (std::abs(nx - (tx + 0.5)) < 0.3 && std::abs(ny - (ty + 0.5)) < 0.3)
 			{
 				hit = true;
@@ -7808,14 +7905,14 @@ void on_shot_missed()
 		return;
 	}
 
-	// leggermente davanti alla superficie, verso il giocatore
+	// slightly in front of the surface, towards the player
 	x -= dx * 0.06;
 	y -= dy * 0.06;
 
 	bstone_mod_spawn_impact(x, y);
 
 	const auto dist = std::hypot(x - player->x, y - player->y);
-	// [effetti] scintille e un piccolo bagliore arancione sul punto colpito
+	// [effects] sparks and a small orange glow on the point hit
 	bstone_mod_spawn_fx(x, y, 943, 4, 3);
 	add_dyn_light(x, y, 1.8, 0.9, 1.0F, 0.6F, 0.2F, 0.08);
 
@@ -7841,8 +7938,8 @@ struct LevelPrompt
 
 std::vector<LevelPrompt> level_prompts;
 
-// suggerimenti contestuali: "x y TESTO" in maps/map_<g>_prompts.txt, mostrati quando
-// il giocatore e' vicino e guarda verso la casella (finche' la casella e' un muro)
+// context hints: "x y TEXT" in maps/map_<g>_prompts.txt, shown when
+// the player is near and faces the tile (as long as the tile is a wall)
 void load_level_prompts(int global_index)
 {
 	level_prompts.clear();
@@ -7939,19 +8036,19 @@ void load_level_decals(int global_index)
 
 	while (std::fscanf(file, "%d %d %63s", &x, &y, name) == 3)
 	{
-		// "ceil:nome" = la texture va sul soffitto della casella
+		// "ceil:name" = the texture goes on the ceiling of the tile
 		const auto str = std::string{name};
 		const auto is_ceiling = str.compare(0, 5, "ceil:") == 0;
 		level_decals.push_back(FloorDecal{x, y, hd_texture_id(is_ceiling ? str.c_str() + 5 : str.c_str()), is_ceiling, str.find("fl_") == std::string::npos});
 	}
 
 	std::fclose(file);
-	// prima i fondi, poi gli altri disegni nell'ordine del file; a gruppi di texture uguale (meno comandi)
+	// backgrounds first, then the other drawings in file order; grouped by texture (fewer commands)
 	std::stable_sort(level_decals.begin(), level_decals.end(), [](const FloorDecal& a, const FloorDecal& b) { return a.is_overlay != b.is_overlay ? b.is_overlay : a.tex < b.tex; });
 }
 
-// Muri che si spingono: righe di trascinamento sul pavimento, davanti al lato da cui si apre il passaggio.
-// Vale per tutti i piani, anche quelli originali: si legge la mappa caricata, non la si cambia.
+// Pushable walls: drag marks on the floor, in front of the side that opens the passage.
+// Works on every floor, original ones too: the loaded map is read, not changed.
 void add_secret_marks()
 {
 	if (!bstone_mod_is_aog() || mapsegs[0].empty() || mapsegs[1].empty())
@@ -7960,7 +8057,7 @@ void add_secret_marks()
 	}
 
 	struct Side { int dx; int dy; const char* tex; };
-	// il giocatore sta in (x - dx, y - dy) e spinge verso (dx, dy)
+	// the player stands at (x - dx, y - dy) and pushes towards (dx, dy)
 	static const Side sides[4] = {{1, 0, "secret_e"}, {-1, 0, "secret_w"}, {0, 1, "secret_s"}, {0, -1, "secret_n"}};
 	auto count = 0;
 
@@ -7987,11 +8084,11 @@ void add_secret_marks()
 				}
 			}
 
-			log_line("passaggio segreto in " + std::to_string(x) + "," + std::to_string(y) + (text.empty() ? ": non si apre" : ": segni in" + text));
+			log_line("secret passage at " + std::to_string(x) + "," + std::to_string(y) + (text.empty() ? ": does not open" : ": marks at" + text));
 		}
 	}
 
-	log_line("passaggi segreti nel piano: " + std::to_string(count));
+	log_line("secret passages on the floor: " + std::to_string(count));
 }
 
 void mark_floor_played(int episode, int map);
@@ -8028,7 +8125,7 @@ bool take_dirty_wall_page(int page)
 	return true;
 }
 
-// una squadra subito, anche se un'altra e' appena arrivata (decollo, ispezione)
+// a squad at once, even if another has just arrived (take-off, inspection)
 void call_squad_now(double delay, int min_steps)
 {
 	squad_cooldown = 0.0;
@@ -8098,7 +8195,7 @@ void show_level_intro()
 	}
 }
 
-// Salvataggio automatico: all'inizio di ogni piano e prima del volo
+// Automatic save: at the start of every floor and before the flight
 void autosave_now()
 {
 	if (!bstone_mod_is_aog() || player == nullptr || gamestate.health <= 0)
@@ -8110,7 +8207,7 @@ void autosave_now()
 
 	if (const auto* label = mod_level_floor_label())
 	{
-		// "FLOOR: 0" da solo non dice in quale missione
+		// "FLOOR: 0" alone does not say which mission
 		auto name = std::string{label};
 		const auto colon = name.find(':');
 
@@ -8127,7 +8224,7 @@ void autosave_now()
 	}
 
 	mod_autosave(desc.c_str());
-	log_line("salvataggio automatico: " + desc);
+	log_line("automatic save: " + desc);
 }
 
 void do_autosave_if_pending(double dt)
@@ -8156,42 +8253,42 @@ void do_autosave_if_pending(double dt)
 			alive += is_alive_enemy(ob) ? 1 : 0;
 		}
 
-		log_line("nemici vivi nel piano: " + std::to_string(alive) + " (attori " + std::to_string(total) + ")");
+		log_line("enemies alive on the floor: " + std::to_string(alive) + " (actors " + std::to_string(total) + ")");
 
-		// [mod] stato del piano appena caricato (solo con BSTONE_MOD_DEBUG): serve a vedere
-		// quale livello e' stato caricato e se il giocatore e' finito dentro un muro
+		// [mod] state of the floor just loaded (only with BSTONE_MOD_DEBUG): shows
+		// which level was loaded and whether the player ended up inside a wall
 		if (debug_enabled() && player != nullptr)
 		{
-			const auto giocatore_x = static_cast<int>(player->tilex);
-			const auto giocatore_y = static_cast<int>(player->tiley);
-			const auto indice = (gamestate.episode * levels_per_episode_aog) + gamestate.mapon;
+			const auto player_tx_ = static_cast<int>(player->tilex);
+			const auto player_ty_ = static_cast<int>(player->tiley);
+			const auto index = (gamestate.episode * levels_per_episode_aog) + gamestate.mapon;
 
-			// `tilemap` contiene solo i muri: una casella libera vale 0, un muro un codice
-			// basso non nullo (stessa regola usata da GetAreaNumber), quindi "casella 0"
-			// vuol dire pavimento, non vuoto. L'area invece viene dal piano delle aree.
-			const auto casella = static_cast<int>(tilemap[giocatore_x][giocatore_y]);
-			const auto su_muro = casella != 0 && (casella & 0xC0) == 0;
-			log_line("stato del piano: episodio " + std::to_string(gamestate.episode) + " piano " + std::to_string(gamestate.mapon) +
-				" (indice " + std::to_string(indice) + ") giocatore in " + std::to_string(giocatore_x) + "," +
-				std::to_string(giocatore_y) + " casella " + std::to_string(casella) + (su_muro ? " (muro)" : " (libera)") +
-				" area " + std::to_string(GetAreaNumber(giocatore_x, giocatore_y)));
+			// `tilemap` holds only walls: a free tile is 0, a wall a low
+			// non-zero code (same rule as GetAreaNumber), so "tile 0"
+			// means floor, not void. The area comes from the area plane instead.
+			const auto tile = static_cast<int>(tilemap[player_tx_][player_ty_]);
+			const auto on_wall = tile != 0 && (tile & 0xC0) == 0;
+			log_line("floor state: episode " + std::to_string(gamestate.episode) + " floor " + std::to_string(gamestate.mapon) +
+				" (index " + std::to_string(index) + ") player at " + std::to_string(player_tx_) + "," +
+				std::to_string(player_ty_) + " tile " + std::to_string(tile) + (on_wall ? " (wall)" : " (free)") +
+				" area " + std::to_string(GetAreaNumber(player_tx_, player_ty_)));
 
-			// dettaglio degli attori: morti, sparabili, alleati
-			auto morti = 0;
-			auto sparabili = 0;
-			auto alleati = 0;
-			auto senza_vita = 0;
+			// actor details: dead, shootable, allies
+			auto dead = 0;
+			auto shootable = 0;
+			auto allies = 0;
+			auto lifeless = 0;
 
 			for (auto* ob = player->next; ob != nullptr; ob = ob->next)
 			{
-				morti += (ob->flags & FL_DEADGUY) != 0 ? 1 : 0;
-				sparabili += (ob->flags & FL_SHOOTABLE) != 0 ? 1 : 0;
-				alleati += (ob->flags & FL_FRIENDLY) != 0 ? 1 : 0;
-				senza_vita += ob->hitpoints <= 0 ? 1 : 0;
+				dead += (ob->flags & FL_DEADGUY) != 0 ? 1 : 0;
+				shootable += (ob->flags & FL_SHOOTABLE) != 0 ? 1 : 0;
+				allies += (ob->flags & FL_FRIENDLY) != 0 ? 1 : 0;
+				lifeless += ob->hitpoints <= 0 ? 1 : 0;
 			}
 
-			log_line("attori: morti " + std::to_string(morti) + ", sparabili " + std::to_string(sparabili) + ", alleati " +
-				std::to_string(alleati) + ", senza vita " + std::to_string(senza_vita));
+			log_line("actors: dead " + std::to_string(dead) + ", shootable " + std::to_string(shootable) + ", allies " +
+				std::to_string(allies) + ", lifeless " + std::to_string(lifeless));
 		}
 	}
 
@@ -8203,18 +8300,18 @@ void do_autosave_if_pending(double dt)
 	}
 }
 
-// Hangar: salendo sulla navetta parte il volo verso la missione successiva
+// Hangar: boarding the shuttle starts the flight to the next mission
 void check_boarding()
 {
-	// il decollo lo decide la missione dell'hangar (bstone_mod_world.cpp)
+	// the hangar mission decides the take-off (bstone_mod_world.cpp)
 	if (current_mod_global != hangar_global_index || player == nullptr || !world_take_off())
 	{
 		return;
 	}
 
-	autosave_now(); // ricaricando si riparte dal volo
+	autosave_now(); // loading a save resumes from the flight
 
-	// salvataggio rapido dello stato in caso di distruzione della navetta
+	// quick state save in case the shuttle is destroyed
 	const auto saved_health = gamestate.health;
 
 	while (true)
@@ -8224,7 +8321,7 @@ void check_boarding()
 			break;
 		}
 
-		// navetta distrutta: si perde una vita e si riprova il volo
+		// shuttle destroyed: lose a life and retry the flight
 		if (gamestate.lives > 0)
 		{
 			--gamestate.lives;
@@ -8235,10 +8332,10 @@ void check_boarding()
 
 	pending_mission_switch = true;
 	playstate = ex_victorious;
-	log_line("navetta arrivata: passaggio alla missione successiva");
+	log_line("shuttle arrived: on to the next mission");
 }
 
-// viaggio tra le missioni (si riprova se il mezzo viene distrutto)
+// trip between missions (retried if the vehicle is destroyed)
 bool run_transition(int theme)
 {
 	const auto saved_health = gamestate.health;
@@ -8258,7 +8355,7 @@ bool run_transition(int theme)
 
 
 // ==========================================================================
-// [mod] Area di sviluppo
+// [mod] Developer area
 // ==========================================================================
 
 bool dev_enabled()
@@ -8271,7 +8368,7 @@ std::vector<DevFloor> dev_floors_of(int episode)
 {
 	auto floors = std::vector<DevFloor>{};
 
-	// lo stesso ordine del menu: piano 0, piani classici, poi hangar o villa
+	// same order as the menu: floor 0, classic floors, then hangar or villa
 	for (const auto& f : menu_floors(episode))
 	{
 		floors.push_back(DevFloor{f.map, f.map > 10 ? f.name : f.label});
@@ -8370,7 +8467,7 @@ void open_dev_menu()
 
 namespace {
 
-// Missioni finite, in qualunque partita: la villa si apre solo quando ci sono tutte e sei.
+// Missions finished, in any game: the villa opens only when all six are done.
 std::string progress_path()
 {
 	return get_profile_dir() + "bstone_mod_progress.txt";
@@ -8419,7 +8516,7 @@ FloorsPlayed load_floors_played()
 	return f;
 }
 
-// piano raggiunto, in qualunque partita: da qui in poi si puo' scegliere dal menu
+// floor reached, in any game: from now on it can be chosen from the menu
 void mark_floor_played(int episode, int map)
 {
 	if (!bstone_mod_is_aog() || episode < 0 || episode > 5 || map < 0 || map > 14 ||
@@ -8451,7 +8548,7 @@ std::vector<MenuFloor> menu_floors(int episode)
 	const auto done = load_missions_done();
 	const auto first = find_mod_level((episode * levels_per_episode_aog) + 11) != nullptr ? 11 : 1;
 
-	// l'ordine e' quello in cui si giocano
+	// the order is the one in which they are played
 	for (const auto map : {11, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14})
 	{
 		const auto global = (episode * levels_per_episode_aog) + map;
@@ -8480,7 +8577,7 @@ std::vector<MenuFloor> menu_floors(int episode)
 		}
 
 		const auto is_villa = global >= villa_first_index && global <= villa_last_index;
-		// la villa resta l'ultimo capitolo: si apre solo con tutte e sei le missioni finite
+		// the villa stays the last chapter: it opens only with all six missions finished
 		floor.is_open = map == first || (played.mask[episode] & (1 << map)) != 0 ||
 			(is_villa ? done == 0x3F && (gp_all_floors() || map == 12) : ((done & (1 << episode)) != 0 || gp_all_floors()));
 		out.push_back(floor);
@@ -8489,7 +8586,7 @@ std::vector<MenuFloor> menu_floors(int episode)
 	return out;
 }
 
-// Chi comincia da un piano avanzato trova le armi che avrebbe gia' raccolto fin li'
+// Starting from an advanced floor gives the weapons you would have collected by then'
 void equip_for_start_floor()
 {
 	if (start_floor < 0)
@@ -8508,8 +8605,8 @@ void equip_for_start_floor()
 		ammo_reserve[kind] = ammo_defs[kind].reserve_max / 2;
 	}
 
-	briefed_episode = gamestate.episode; // il briefing e' dell'inizio missione
-	log_line("piano scelto dal menu: missione " + std::to_string(gamestate.episode + 1) + " piano " + std::to_string(map) + ", armi fino alla " + std::to_string(static_cast<int>(last)));
+	briefed_episode = gamestate.episode; // the briefing belongs to the mission start
+	log_line("floor chosen from the menu: mission " + std::to_string(gamestate.episode + 1) + " floor " + std::to_string(map) + ", weapons up to " + std::to_string(static_cast<int>(last)));
 }
 
 void unlock_start_floors()
@@ -8519,7 +8616,7 @@ void unlock_start_floors()
 		return;
 	}
 
-	// l'ascensore va anche ai piani gia' superati
+	// the elevator also goes to the floors already passed
 	for (auto i = 1; i <= (start_floor > 10 && start_floor != 11 ? 9 : (start_floor == 11 ? 1 : start_floor)); ++i)
 	{
 		gamestuff.level[i].locked = false;
@@ -8539,7 +8636,7 @@ void add_missions_done(int mask)
 		std::fclose(file);
 	}
 
-	log_line("missioni finite: " + std::to_string(all));
+	log_line("missions finished: " + std::to_string(all));
 }
 
 namespace {
@@ -8578,7 +8675,7 @@ int mission_victory_action()
 	{
 		dev_warp_pending = false;
 		pending_mission_switch = false;
-		log_line("sviluppo: salto a missione " + std::to_string(dev_warp_episode + 1) + " piano " + std::to_string(dev_warp_map));
+		log_line("development: jump to mission " + std::to_string(dev_warp_episode + 1) + " floor " + std::to_string(dev_warp_map));
 
 		if (dev_warp_episode == gamestate.episode)
 		{
@@ -8594,8 +8691,8 @@ int mission_victory_action()
 		return 2;
 	}
 
-	log_line("fine missione: episodio " + std::to_string(gamestate.episode) + " piano " + std::to_string(gamestate.mapon) +
-		(pending_mission_switch ? " (navetta)" : ""));
+	log_line("end of mission: episode " + std::to_string(gamestate.episode) + " floor " + std::to_string(gamestate.mapon) +
+		(pending_mission_switch ? " (shuttle)" : ""));
 
 	const auto testing = SDL_getenv("BSTONE_MOD_LEVEL_SOAK") != nullptr || SDL_getenv("BSTONE_MOD_WORLD_TEST") != nullptr;
 	const auto has_villa = find_mod_level(villa_first_index) != nullptr;
@@ -8606,7 +8703,7 @@ int mission_victory_action()
 		const auto before = load_missions_done();
 		add_missions_done(1 << gamestate.episode);
 
-		// era l'ultima che mancava: tutti i capitoli classici sono finiti, si va alla villa
+		// it was the last one missing: all classic chapters are finished, on to the villa
 		if (gamestate.episode < 5 && before != 0x3F && load_missions_done() == 0x3F && has_villa)
 		{
 			pending_mission_switch = false;
@@ -8619,11 +8716,11 @@ int mission_victory_action()
 		pending_mission_switch = false;
 		gamestate.episode = static_cast<std::int16_t>(gamestate.episode + 1);
 		gamestate.mapon = static_cast<std::int16_t>(get_start_level(gamestate.episode, 1));
-		start_transition_theme = -1; // il viaggio e' appena stato fatto
+		start_transition_theme = -1; // the trip has just been made
 		return 2;
 	}
 
-	// missioni 2-5 completate: viaggio verso la missione successiva
+	// missions 2-5 completed: trip to the next mission
 	if (gamestate.episode >= 1 && gamestate.episode <= 4)
 	{
 		if (gamestate.episode != 3 || find_mod_level(cargo_global_index) == nullptr)
@@ -8637,7 +8734,7 @@ int mission_victory_action()
 		return 2;
 	}
 
-	// Satellite Defense completata: resta un ultimo invito, Villa Goldfire
+	// Satellite Defense completed: one last invitation remains, Villa Goldfire
 	if (gamestate.episode == 5 && current_mod_global < villa_first_index && find_mod_level(villa_first_index) != nullptr)
 	{
 		const auto done = load_missions_done();
@@ -8647,7 +8744,7 @@ int mission_victory_action()
 			return go_to_villa();
 		}
 
-		// mancano dei capitoli: finale classico, la villa resta chiusa
+		// some chapters are missing: classic ending, the villa stays closed
 		auto missing = std::string{};
 
 		for (auto i = 0; i < 6; ++i)
@@ -8674,7 +8771,7 @@ int mission_victory_action()
 
 bool mod_level_has_elevator_shortcut()
 {
-	// i "piani 0" portano col l'ascensore al piano 1 della stessa missione
+	// the "floors 0" lead by elevator to floor 1 of the same mission
 	return current_is_mod_level && (current_mod_global % levels_per_episode_aog) == 11;
 }
 
@@ -8682,8 +8779,8 @@ namespace {
 
 constexpr auto doorman_sprite_id = 953;
 
-// Portiere dell'ingresso: la guardia dei dati originali del giocatore, con la divisa blu ridipinta in bordeaux.
-// Si calcola all'avvio: nella mod non c'e' nessuna copia di grafica originale.
+// Doorman of the entrance: the guard from the player's original data, with the blue uniform repainted burgundy.
+// Computed at startup: the mod contains no copy of original artwork.
 std::vector<std::uint8_t> make_doorman_sprite()
 {
 	constexpr auto guard_sprite_id = 106;
@@ -8763,16 +8860,16 @@ std::vector<std::uint8_t> make_doorman_sprite()
 
 			if (b == high && b - low > 0.12 && b > r * 1.25)
 			{
-				pixel = nearest(std::min(1.0, light * 1.65), light * 0.2, light * 0.32); // divisa
+				pixel = nearest(std::min(1.0, light * 1.65), light * 0.2, light * 0.32); // uniform
 			}
 			else if (high - low < 0.06 && light < 0.45 && y > 30 && y < 44)
 			{
-				pixel = nearest(0.92, 0.92, 0.9); // guanti
+				pixel = nearest(0.92, 0.92, 0.9); // gloves
 			}
 		}
 	}
 
-	// berretto
+	// cap
 	for (auto x = 24; x < 40 && top >= 3 && top < dim - 4; ++x)
 	{
 		for (auto y = top - 3; y < top + 3; ++y)
@@ -8784,7 +8881,7 @@ std::vector<std::uint8_t> make_doorman_sprite()
 		image[static_cast<std::size_t>(((top + 3) * dim) + x)] = nearest(0.08, 0.08, 0.09);
 	}
 
-	// di nuovo nel formato degli sprite: colonne da 0 a 63
+	// back to the sprite format: columns 0 to 63
 	auto out = std::vector<std::uint8_t>(static_cast<std::size_t>(4 + (dim * 2)), std::uint8_t{});
 	const auto put = [&out](std::size_t o, int v)
 	{
@@ -8856,7 +8953,7 @@ const void* get_mod_sprite_data(int sprite_id)
 {
 	const auto index = sprite_id - mod_sprite_first_id;
 
-	// arredi dei piani classici ridisegnati: stesso id, stesso ingombro, cambia solo il disegno (tools/blender/classic_props.py)
+	// redrawn furniture of the classic floors: same id, same footprint, only the drawing changes (tools/blender/classic_props.py)
 	if (index < 0 && bstone_mod_is_aog())
 	{
 		constexpr auto classic_count = 100;
@@ -8907,72 +9004,72 @@ const void* get_mod_sprite_data(int sprite_id)
 
 bool is_lit_sprite(int sprite_id)
 {
-	return sprite_id == mod_sprite_first_id + 4 || // lampione stradale
-		sprite_id == mod_sprite_first_id + 17 || // sirena accesa
-		sprite_id == mod_sprite_first_id + 26 || // telecamera in allarme
-		(sprite_id >= 965 && sprite_id <= 967) || sprite_id == 972 || sprite_id == 975 || // orologio, segnali, reattore, console
-		(sprite_id >= 1060 && sprite_id <= 1065) || sprite_id == 978 || sprite_id == 990 || sprite_id == 992 || sprite_id == 998;      // ripetitore acceso, lampadario, lampade
+	return sprite_id == mod_sprite_first_id + 4 || // street lamp
+		sprite_id == mod_sprite_first_id + 17 || // siren on
+		sprite_id == mod_sprite_first_id + 26 || // camera in alarm
+		(sprite_id >= 965 && sprite_id <= 967) || sprite_id == 972 || sprite_id == 975 || // clock, signals, reactor, console
+		(sprite_id >= 1060 && sprite_id <= 1065) || sprite_id == 978 || sprite_id == 990 || sprite_id == 992 || sprite_id == 998;      // relay on, chandelier, lamps
 }
 
 void append_static_infos(std::vector<stattype>& infos)
 {
-	// ordine = codici mappa 600, 601, ...
+	// order = map codes 600, 601, ...
 	const stat_t types[mod_sprite_count] = {
-		block,    // 600 auto rossa
-		block,    // 601 auto blu
-		block,    // 602 auto della polizia
-		block,    // 603 furgone
-		block,    // 604 lampione
-		block,    // 605 transenna
-		block,    // 606 panchina
-		block,    // 607 cestino
-		block,    // 608 albero
-		block,    // 609 idrante
-		dressing, // 610 cono stradale
-		block,    // 611 cassonetto
-		block,    // 612 auto grigia
-		dressing, // 613 tombino
-		block,    // 614 semaforo
-		block,    // 615 garitta (cabina)
-		dressing, // 616 sirena al soffitto (spenta)
-		dressing, // 617 sirena al soffitto (accesa)
-		dressing, // 618-621 impatto proiettile (solo animazione)
+		block,    // 600 red car
+		block,    // 601 blue car
+		block,    // 602 police car
+		block,    // 603 van
+		block,    // 604 lamp post
+		block,    // 605 barrier
+		block,    // 606 bench
+		block,    // 607 litter bin
+		block,    // 608 tree
+		block,    // 609 hydrant
+		dressing, // 610 traffic cone
+		block,    // 611 dumpster
+		block,    // 612 grey car
+		dressing, // 613 manhole
+		block,    // 614 traffic light
+		block,    // 615 guard booth
+		dressing, // 616 ceiling siren (off)
+		dressing, // 617 ceiling siren (on)
+		dressing, // 618-621 bullet impact (animation only)
 		dressing,
 		dressing,
 		dressing,
-		dressing, // 622-626 telecamera di sicurezza (fronte, sinistra, destra, rotta, allarme)
-		dressing,
-		dressing,
-		dressing,
-		dressing,
-		dressing, // 627-634 caricatori per arma (sprite assegnati ai vecchi charge pack)
+		dressing, // 622-626 security camera (front, left, right, broken, alarm)
 		dressing,
 		dressing,
 		dressing,
 		dressing,
+		dressing, // 627-634 magazines per weapon (sprites given to the old charge packs)
 		dressing,
 		dressing,
 		dressing,
-		dressing, // 635-652 particelle: sangue rosso, sangue verde, scintille, fumo (solo animazioni)
+		dressing,
+		dressing,
+		dressing,
+		dressing,
+		dressing, // 635-652 particles: red blood, green blood, sparks, smoke (animations only)
 		dressing, dressing, dressing, dressing, dressing, dressing, dressing, dressing,
 		dressing, dressing, dressing, dressing, dressing, dressing, dressing, dressing, dressing,
-		block,    // 653 portiere dello STAR Institute
-		dressing, // 654 paletti d'ottone con cordone
-		dressing, // 655 topo che attraversa i binari (gen_metro_ambient.py)
-		block,    // 656 monitor della sala di controllo (gen_control_room.py)
+		block,    // 653 STAR Institute doorman
+		dressing, // 654 brass posts with rope
+		dressing, // 655 rat crossing the tracks (gen_metro_ambient.py)
+		block,    // 656 control room monitor (gen_control_room.py)
 	};
 
-	// 657-699: arredi di tools/blender/props.py. Bloccano il passaggio, tranne quelli elencati qui
+	// 657-699: furniture from tools/blender/props.py. They block the way, except those listed here
 	const auto is_dressing = [](int code)
 	{
 		switch (code)
 		{
-			case 658: // sedia da ufficio
-			case 663: // macerie
-			case 665: // orologio appeso
-			case 670: // gancio della gru
-			case 677: // bombola di ossigeno (la raccoglie bstone_mod_world.cpp)
-			case 690: // lampadario
+			case 658: // office chair
+			case 663: // rubble
+			case 665: // hanging clock
+			case 670: // crane hook
+			case 677: // oxygen bottle (collected by bstone_mod_world.cpp)
+			case 690: // chandelier
 				return true;
 			default:
 				return false;
@@ -9008,7 +9105,7 @@ void draw_overlay()
 
 	if (fullview_active() && playstate == ex_stillplaying)
 	{
-		// la vecchia cornice resta nel buffer ma diventa trasparente: sotto si vede la scena 3D
+		// the old frame stays in the buffer but becomes transparent: the 3D scene shows underneath
 #undef ref_3d_view_top_y
 #undef ref_3d_view_bottom_y
 		vid_set_ui_mask(0, 0, vga_ref_width, ref_3d_view_top_y, false);
@@ -9045,13 +9142,13 @@ void draw_overlay()
 		const auto x = static_cast<int>(casing.x);
 		const auto y = static_cast<int>(casing.y);
 
-		// Bossolo 4x2 pixel (ottone chiaro/medio/scuro) che ruota in volo.
-		// 0 = chiaro, 1 = medio, 2 = scuro, -1 = vuoto.
+		// 4x2 pixel casing (light/medium/dark brass) spinning in flight.
+		// 0 = light, 1 = medium, 2 = dark, -1 = empty.
 		static const int shapes[4][4][4] = {
-			{{-1, -1, -1, -1}, {0, 1, 1, 2}, {1, 1, 2, 2}, {-1, -1, -1, -1}}, // orizzontale
-			{{-1, -1, 0, 1}, {-1, 0, 1, 2}, {1, 1, 2, -1}, {1, 2, -1, -1}},     // diagonale
-			{{-1, 0, 1, -1}, {-1, 1, 1, -1}, {-1, 1, 2, -1}, {-1, 2, 2, -1}},   // verticale
-			{{1, 0, -1, -1}, {2, 1, 0, -1}, {-1, 2, 1, 1}, {-1, -1, 2, 1}},     // diagonale opposta
+			{{-1, -1, -1, -1}, {0, 1, 1, 2}, {1, 1, 2, 2}, {-1, -1, -1, -1}}, // horizontal
+			{{-1, -1, 0, 1}, {-1, 0, 1, 2}, {1, 1, 2, -1}, {1, 2, -1, -1}},     // diagonal
+			{{-1, 0, 1, -1}, {-1, 1, 1, -1}, {-1, 1, 2, -1}, {-1, 2, 2, -1}},   // vertical
+			{{1, 0, -1, -1}, {2, 1, 0, -1}, {-1, 2, 1, 1}, {-1, -1, 2, 1}},     // opposite diagonal
 		};
 
 		const std::uint8_t palette[3] = {color_brass_light, color_brass, color_brass_dark};
@@ -9084,7 +9181,7 @@ void draw_overlay()
 
 
 // ==========================================================================
-// [mod] Interfaccia HD (visuale piena): disegnata dal renderer alla risoluzione dello schermo.
+// [mod] HD interface (full view): drawn by the renderer at screen resolution.
 // ==========================================================================
 
 namespace bstone_mod {
@@ -9178,7 +9275,7 @@ void hd_rect(std::vector<bstone_mod::HdQuad>& out, int tex, float x0, float y0, 
 	out.push_back(bstone_mod::HdQuad{tex, x0, y0, x1, y1, u0, v0, u1, v1, c.r, c.g, c.b, c.a});
 }
 
-// codici dei messaggi del gioco originale (^FCxx colore, ^XX fine...) -> testo semplice
+// message codes of the original game (^FCxx colour, ^XX end...) -> plain text
 std::string hd_clean_message(const std::string& msg)
 {
 	auto out = std::string{};
@@ -9189,7 +9286,7 @@ std::string hd_clean_message(const std::string& msg)
 
 		if (ch == '^')
 		{
-			// ^XX = fine; altrimenti ^ + due lettere + eventuali cifre/esadecimali (colori, animazioni, immagini)
+			// ^XX = end; otherwise ^ + two letters + optional digits/hex (colours, animations, pictures)
 			if (i + 2 < msg.size() && msg[i + 1] == 'X' && msg[i + 2] == 'X')
 			{
 				break;
@@ -9216,7 +9313,7 @@ std::string hd_clean_message(const std::string& msg)
 		out += ch;
 	}
 
-	// spazi doppi e spazio dopo i due punti
+	// double spaces and the space after a colon
 	auto clean = std::string{};
 
 	for (auto i = std::size_t{0}; i < out.size(); ++i)
@@ -9252,7 +9349,7 @@ float hd_text_width(const HdFont& font, const std::string& text, float px)
 	return w;
 }
 
-// align: 0 = sinistra, 1 = centro, 2 = destra. y = alto della riga.
+// align: 0 = left, 1 = centre, 2 = right. y = top of the line.
 void hd_text(std::vector<bstone_mod::HdQuad>& out, const HdFont& font, const std::string& text, float x, float y, float px,
 	HdColor color, int align = 0, bool shadow = true)
 {
@@ -9326,9 +9423,9 @@ struct HdGunFrame
 	float x = 0, y = 0, w = 0, h = 0;
 };
 
-std::unordered_map<std::string, HdGunFrame> hd_gun_frames;     // "arma/fotogramma"
+std::unordered_map<std::string, HdGunFrame> hd_gun_frames;     // "weapon/frame"
 
-// hd/<arma>/frames.txt: nome x y larghezza altezza (pixel 1080p)
+// hd/<weapon>/frames.txt: name x y width height (1080p pixels)
 void load_hd_gun_frames(const std::string& prefix)
 {
 	ensure_mod_dir();
@@ -9390,10 +9487,10 @@ const char* hd_pick(const HdStep (&steps)[N], double t)
 	return steps[N - 1].name;
 }
 
-// Fotogramma da mostrare per l'arma impugnata, in base ai tempi della logica di gioco.
+// Frame to show for the weapon in hand, from the timing of the game logic.
 std::string hd_weapon_frame(const std::string& prefix, bool& is_hidden)
 {
-	// da fermo, ogni tanto le dita si riassestano sull'arma
+	// when still, now and then the fingers settle on the weapon
 	const auto clock = std::fmod(SDL_GetTicks() / 1000.0, 6.4);
 	const std::string idle = clock > 5.6 && clock < 6.15 ? "idle2" : "idle";
 	const auto t = weapon_time;
@@ -9444,7 +9541,7 @@ std::string hd_weapon_frame(const std::string& prefix, bool& is_hidden)
 		if (t >= 0.0)
 		{
 			static const HdStep steps[] = {{0.07, "fire1"}, {0.17, "fire2"}, {0.30, "idle"}, {0.38, "pump1"}, {0.52, "pump2"}, {0.61, "pump1"}, {9.0, "idle"}};
-			return hd_pick(steps, t);
+			return hd_pick(steps, t * shotgun_speed);
 		}
 
 		if (weapon_reloading() && reload_kind == ak_shells)
@@ -9474,11 +9571,11 @@ std::string hd_weapon_frame(const std::string& prefix, bool& is_hidden)
 
 	if (mod_weapon == ModWeapon::rotary)
 	{
-		// tre posizioni delle canne (60 gradi in tutto): in sequenza sembrano girare
+		// three barrel positions (60 degrees in all): in sequence they seem to spin
 		const auto k = static_cast<int>(rotary_phase * 3.0) % 3;
 		const char turn = static_cast<char>('a' + k);
 
-		if (t >= 0.0 && t < 0.045)
+		if (t >= 0.0 && t < 0.03)
 		{
 			return std::string{"fire_"} + turn;
 		}
@@ -9491,7 +9588,7 @@ std::string hd_weapon_frame(const std::string& prefix, bool& is_hidden)
 		if (t >= 0.0)
 		{
 			static const HdStep steps[] = {{0.05, "charge"}, {0.10, "idle"}, {0.30, "charge"}, {0.40, "fire1"}, {0.56, "fire2"}, {0.72, "fire3"}, {9.0, "idle"}};
-			return hd_pick(steps, t);
+			return hd_pick(steps, t * rail_speed);
 		}
 
 		return idle;
@@ -9508,6 +9605,65 @@ std::string hd_weapon_frame(const std::string& prefix, bool& is_hidden)
 	return f == 1 ? "fire1" : (f == 2 ? "fire2" : (f == 3 ? "fire3" : idle));
 }
 
+// Muzzle flash: the flame is behind the weapon drawing (that is, in front of the barrel), the glow above
+void draw_muzzle_flash(std::vector<HdQuad>& out, float x0, float y0, float w, float h, float scale, bool is_glow)
+{
+	struct Muzzle { const char* weapon; float x, y, radius; const char* kind; };
+
+	// muzzle as a fraction of the drawing, radius in 1080p pixels
+	static const Muzzle muzzles[] = {
+		{"pistol", 0.41F, 0.035F, 120.0F, "hot"},
+		{"sfp", 0.475F, 0.02F, 300.0F, "hot"},
+		{"rifle", 0.55F, 0.03F, 235.0F, "hot"},
+		{"ion", 0.515F, 0.05F, 225.0F, "ion"},
+		{"pdu", 0.43F, 0.10F, 330.0F, "plasma"},
+		{"shotgun", 0.555F, 0.05F, 350.0F, "hot"},
+		{"rail", 0.48F, 0.09F, 320.0F, "ion"},
+		{"rotary", 0.345F, 0.03F, 270.0F, "hot"},
+	};
+
+	const auto age = SDL_GetTicks() - muzzle_flash_at;
+
+	if (!muzzle_flash_on || (age > muzzle_flash_ms && muzzle_flash_shown))
+	{
+		muzzle_flash_on = false;
+		return;
+	}
+
+	const auto weapon = hd_gun_frame.substr(0, hd_gun_frame.find('/'));
+
+	for (const auto& m : muzzles)
+	{
+		if (weapon != m.weapon)
+		{
+			continue;
+		}
+
+		const auto k = std::min(1.0F, static_cast<float>(age) / static_cast<float>(muzzle_flash_ms));
+		const auto r = m.radius * scale * (is_glow ? 0.42F : 0.92F + (0.16F * k));
+		const auto cx = x0 + (w * m.x);
+		const auto cy = y0 + (h * m.y);
+		const auto alpha = static_cast<std::uint8_t>((is_glow ? 120.0F : 255.0F) * (1.0F - (0.45F * k)));
+		const auto name = std::string{"flash_"} + m.kind + std::to_string(muzzle_flash_shape);
+		auto q = HdQuad{hd_tex(name.c_str()), 0, 0, 0, 0, 0.0F, 0.0F, 1.0F, 1.0F, 255, 255, 255, alpha};
+		q.has_corners = true;
+
+		for (auto i = 0; i < 4; ++i)
+		{
+			const auto a = muzzle_flash_turn + (1.5707963 * i) + 0.7853982;
+			q.cx[i] = cx + (static_cast<float>(std::cos(a)) * r * 1.4142F);
+			q.cy[i] = cy + (static_cast<float>(std::sin(a)) * r * 1.4142F);
+		}
+
+		out.push_back(q);
+
+		if (is_glow)
+		{
+			muzzle_flash_shown = true;
+		}
+	}
+}
+
 HdMessage hd_message;
 std::string hd_last_raw_message;
 int hd_level_seen = -1;
@@ -9517,7 +9673,7 @@ double hd_level_shown_at = -100.0;
 
 void on_player_shot_hit(double x, double y)
 {
-	// accorcia l'ultima scia del giocatore al bersaglio colpito
+	// shortens the last player tracer to the target hit
 	for (auto it = tracers.rbegin(); it != tracers.rend(); ++it)
 	{
 		if (!it->is_enemy)
@@ -9573,7 +9729,7 @@ bool stealth_update(objtype* ob)
 	{
 		if (dist < 1.6)
 		{
-			gain = 10.0; // troppo vicino: ti vede subito
+			gain = 10.0; // too close: sees you at once
 		}
 		else
 		{
@@ -9585,7 +9741,7 @@ bool stealth_update(objtype* ob)
 	}
 	else
 	{
-		// passi: correre si sente da piu' lontano, camminare solo da molto vicino
+		// footsteps: running is heard from further away, walking only from very close
 		const auto d = std::hypot(player->x - ob->x, player->y - ob->y);
 
 		if (thrustspeed >= RUNSPEED && d < 4.5 && CheckLine(ob, player))
@@ -9611,7 +9767,7 @@ bool stealth_update(objtype* ob)
 	{
 		if (!s.has_target)
 		{
-			play_named("en_mutter_1", 0.5F); // "eh? chi va la'?"
+			play_named("en_mutter_1", 0.5F); // "huh? who goes there?"
 		}
 
 		s.has_target = true;
@@ -9619,7 +9775,7 @@ bool stealth_update(objtype* ob)
 		s.target_ty = player->tiley;
 	}
 
-	// corpi a terra nel campo visivo
+	// bodies on the ground in the field of view
 	if (!s.corpse_alarm)
 	{
 		static const double dir_x[] = {1, 0.7071, 0, -0.7071, -1, -0.7071, 0, 0.7071};
@@ -9657,7 +9813,7 @@ bool stealth_update(objtype* ob)
 			s.target_tx = static_cast<int>(corpse.x);
 			s.target_ty = static_cast<int>(corpse.y);
 			s.value = std::max(s.value, 0.85);
-			play_named("en_radio_1", 0.6F); // "trovato un corpo" via radio
+			play_named("en_radio_1", 0.6F); // "found a body" by radio
 			break;
 		}
 	}
@@ -9686,7 +9842,7 @@ bool stealth_update(objtype* ob)
 
 		if (s.has_saved_dir)
 		{
-			// riparte all'inseguimento con la direzione coerente con la sua casella
+			// resumes the chase with a direction consistent with its tile
 			ob->dir = static_cast<dirtype>(s.saved_dir);
 			s.has_saved_dir = false;
 		}
@@ -9754,7 +9910,7 @@ int stealth_behavior_impl(objtype* ob, int& tx, int& ty, bool is_standing)
 		}
 	};
 
-	// 1. ti sta guardando: si ferma e si gira verso di te
+	// 1. it is watching you: stops and turns towards you
 	if (s.sees && s.value >= 0.3)
 	{
 		remember_origin();
@@ -9769,7 +9925,7 @@ int stealth_behavior_impl(objtype* ob, int& tx, int& ty, bool is_standing)
 		return 1;
 	}
 
-	// 2. ti ha perso di vista (o ha visto un corpo): va a controllare
+	// 2. it lost sight of you (or saw a body): goes to check
 	if (s.has_target && (s.value >= 0.12 || s.corpse_alarm))
 	{
 		remember_origin();
@@ -9786,7 +9942,7 @@ int stealth_behavior_impl(objtype* ob, int& tx, int& ty, bool is_standing)
 		return 2;
 	}
 
-	// 3. arrivata: si guarda attorno
+	// 3. arrived: looks around
 	if (now < s.search_until)
 	{
 		const auto step = static_cast<int>((s.search_until - now) / 0.7);
@@ -9796,7 +9952,7 @@ int stealth_behavior_impl(objtype* ob, int& tx, int& ty, bool is_standing)
 
 	s.has_target = false;
 
-	// 4. calma: torna al suo posto e riprende la ronda
+	// 4. calm: returns to its post and resumes the patrol
 	if (s.has_origin)
 	{
 		restore_dir();
@@ -9827,7 +9983,7 @@ void scientist_arrived(objtype* ob)
 
 	if (info.fleeing)
 	{
-		// arrivato dalle guardie: dopo un attimo l'allarme
+		// reached the guards: a moment later, the alarm
 		info.alarm_at = std::min(info.alarm_at, stealth_clock + 1.0);
 	}
 }
@@ -9842,7 +9998,7 @@ void stealth_arrived(objtype* ob)
 
 		if (s.corpse_alarm)
 		{
-			// sul corpo: allarme vero, ti cercano
+			// at the body: real alarm, they search for you
 			++floor_report.alarms;
 			s.value = 1.5;
 			s.corpse_alarm = false;
@@ -9853,7 +10009,7 @@ void stealth_arrived(objtype* ob)
 	}
 	else if (s.has_origin)
 	{
-		// tornata al suo posto
+		// back at its post
 		ob->dir = static_cast<dirtype>(s.origin_dir);
 		s.has_origin = false;
 	}
@@ -9962,7 +10118,7 @@ bool flight_hands_ready()
 
 namespace {
 
-// Cloche con le mani di Blake nel volo: segue il mirino e si inclina con la virata.
+// Yoke with Blake's hands in flight: follows the sight and tilts with the turn.
 void draw_flight_hands(int screen_w, int screen_h, std::vector<HdQuad>& out)
 {
 	const auto& fh = flight_hands();
@@ -9978,9 +10134,9 @@ void draw_flight_hands(int screen_w, int screen_h, std::vector<HdQuad>& out)
 
 	const auto& f = it->second;
 	const auto breath = std::sin(SDL_GetTicks() / 1000.0 * 1.6) * 2.5;
-	// perno in basso al centro: la cloche ruota attorno al piantone
+	// pivot at the bottom centre: the yoke turns around its column
 	const auto px = W / 2.0F + fh.x * S;
-	// ridotta e un po' affondata sotto il bordo: non copre gli strumenti e, inclinandosi, non mostra il taglio in basso
+	// reduced and slightly sunk below the edge: does not cover the instruments and never shows its cut bottom
 	const auto k = 0.68F * S;
 	const auto sink = 66.0F;
 	const auto py = H + (120.0F + sink + fh.y + static_cast<float>(breath)) * S;
@@ -10012,7 +10168,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 		return;
 	}
 
-	// foto dei livelli senza armi e scritte (immagini del menu)
+	// level pictures without weapons and text (menu images)
 	if (SDL_getenv("BSTONE_MOD_PHOTO") != nullptr)
 	{
 		return;
@@ -10043,9 +10199,9 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 	const auto W = static_cast<float>(screen_w);
 	const auto H = static_cast<float>(screen_h);
 	const auto S = H / 1080.0F;
-	const auto M = 56.0F * S; // margine
+	const auto M = 56.0F * S; // margin
 
-	// --- proiettili (sotto all'arma)
+	// --- bullets (below the weapon)
 	{
 		static const auto t_tracer = hd_tex("tracer");
 		const auto f = (H / 2.0F) / static_cast<float>(hd_tan_half_vfov());
@@ -10053,7 +10209,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 		const auto cs = std::cos(th);
 		const auto sn = std::sin(th);
 
-		// mondo -> schermo; false se dietro la telecamera
+		// world -> screen; false if behind the camera
 		auto project = [&](double x, double y, double z, float& sx, float& sy, double& depth) {
 			const auto dx = x - player->x;
 			const auto dy = y - player->y;
@@ -10066,7 +10222,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 			}
 
 			sx = W / 2.0F + static_cast<float>(lat / depth) * f;
-			sy = H / 2.0F - static_cast<float>((z - 0.5) / depth) * f;
+			sy = (H / 2.0F) + (H * static_cast<float>(bstone_mod::view_kick())) - static_cast<float>((z - 0.5) / depth) * f;
 			return true;
 		};
 
@@ -10096,7 +10252,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 			point(head_d, hx, hy, hz);
 			point(tail_d, tx, ty, tz);
 
-			// la coda dietro la telecamera: si accorcia fino a davanti
+			// tail behind the camera: shortened to just in front
 			for (auto i = 0; i < 12; ++i)
 			{
 				const auto dxt = tx - player->x;
@@ -10143,7 +10299,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 		}
 	}
 
-	// --- arma in alta definizione (sotto all'interfaccia)
+	// --- high definition weapon (below the interface)
 	if (hd_gun_active)
 	{
 		const auto it = hd_gun_frames.find(hd_gun_frame);
@@ -10151,13 +10307,19 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 		if (it != hd_gun_frames.end())
 		{
 			const auto& f = it->second;
-			const auto x0 = W / 2.0F + (f.x - 960.0F + static_cast<float>(hd_gun_dx)) * S;
-			const auto y0 = H + (f.y - 1080.0F + static_cast<float>(hd_gun_dy)) * S;
-			hd_rect(out, f.tex, x0, y0, x0 + f.w * S, y0 + f.h * S, HdColor{255, 255, 255, 255});
+			// the heavy pistol rears up: the drawing stretches upwards, the bottom stays off screen
+			const auto kick = static_cast<float>(bstone_mod::view_kick() / 0.038);
+			const auto gun_w = f.w * S * (1.0F + (0.10F * kick));
+			const auto gun_h = f.h * S * (1.0F + (0.24F * kick));
+			const auto x0 = W / 2.0F + (f.x - 960.0F + static_cast<float>(hd_gun_dx)) * S - (gun_w - (f.w * S)) * 0.45F;
+			const auto y0 = H + (f.y - 1080.0F + static_cast<float>(hd_gun_dy)) * S - (gun_h - (f.h * S));
+			draw_muzzle_flash(out, x0, y0, gun_w, gun_h, S, false);
+			hd_rect(out, f.tex, x0, y0, x0 + gun_w, y0 + gun_h, HdColor{255, 255, 255, 255});
+			draw_muzzle_flash(out, x0, y0, gun_w, gun_h, S, true);
 		}
 	}
 
-	// --- messaggi del gioco (raccolte, eventi): notifica a scomparsa a sinistra
+	// --- game messages (pickups, events): fading notice on the left
 	if (gamestate.msg != hd_last_raw_message)
 	{
 		hd_last_raw_message = gamestate.msg;
@@ -10170,7 +10332,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 		}
 	}
 
-	// --- in alto a sinistra: piano e luogo, all'inizio del livello
+	// --- top left: floor and place, at the start of the level
 	if (gamestate.mapon != hd_level_seen)
 	{
 		hd_level_seen = gamestate.mapon;
@@ -10198,7 +10360,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 		}
 	}
 
-	// --- obiettivo del momento, nei livelli della mod: sempre in vista sotto il nome del piano
+	// --- current objective, in mod levels: always visible under the floor name
 	{
 		const auto goal = world_objective();
 
@@ -10209,7 +10371,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 		}
 	}
 
-	// --- in alto al centro: stato stealth (occhio + barra del sospetto)
+	// --- top centre: stealth state (eye + suspicion bar)
 	if (stealth_enabled())
 	{
 		static const auto t_eye = hd_tex("eye");
@@ -10223,10 +10385,10 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 			}
 		}
 
-		// telecamere di sicurezza: anche loro riempiono la barra
+		// security cameras fill the bar too
 		level = std::max(level, camera_meter);
 
-		// guardie in allarme che ti vedono o ti cercano
+		// alerted guards who see you or search for you
 		auto alert = stealth_clock < stealth_alert_until || alarm_flash > 0.0;
 
 		for (auto* ob = player->next; ob != nullptr && !alert; ob = ob->next)
@@ -10266,7 +10428,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 		}
 	}
 
-	// --- in alto a destra: crediti, gettoni e tessere
+	// --- top right: credits, tokens and cards
 	{
 		hd_text(out, font_mid, std::to_string(credits) + " CR", W - M, M - 6.0F * S, 34.0F * S, hd_white, 2);
 		hd_text(out, font_small, std::to_string(gamestate.tokens) + " FOOD TOKENS   DOSSIER " + std::to_string(dossier_count()) + "/6",
@@ -10285,7 +10447,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 		}
 	}
 
-	// --- in basso a sinistra: salute
+	// --- bottom left: health
 	{
 		const auto health = std::max(0, static_cast<int>(gamestate.health));
 		const auto low = health <= 30;
@@ -10293,7 +10455,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 		hd_rect(out, t_shade, M - 60.0F * S, base_y - 190.0F * S, M + 470.0F * S, base_y + 40.0F * S, HdColor{255, 255, 255, 150});
 		hd_rect(out, t_cross, M, base_y - 128.0F * S, M + 44.0F * S, base_y - 84.0F * S, hd_red);
 		hd_text(out, font_big, std::to_string(health), M + 58.0F * S, base_y - 160.0F * S, 92.0F * S, low ? hd_red : hd_white);
-		// battito: pulsa piu' veloce quando la salute e' bassa
+		// heartbeat: faster when health is low
 		const auto rate = low ? 3.2 : 1.3;
 		const auto pulse = 0.55 + 0.45 * std::pow(0.5 + 0.5 * std::sin(now * rate * 6.283), 6.0);
 		hd_rect(out, t_beat, M + 230.0F * S, base_y - 140.0F * S, M + 420.0F * S, base_y - 92.0F * S,
@@ -10305,7 +10467,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 		hd_text(out, font_small, "LIVES " + std::to_string(gamestate.lives), M, base_y - 20.0F * S, 24.0F * S, hd_dim);
 	}
 
-	// --- in basso a destra: munizioni
+	// --- bottom right: ammo
 	{
 		const auto base_y = H - M;
 		const auto right = W - M;
@@ -10371,7 +10533,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 		hd_text(out, font_mid, hd_weapon_name(), right, base_y - 30.0F * S, 26.0F * S, hd_gold, 2);
 	}
 
-	// --- notifica dei messaggi
+	// --- message notice
 	{
 		const auto age = now - hd_message.shown_at;
 
@@ -10398,7 +10560,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 		}
 	}
 
-	// --- suggerimento contestuale (grate, casse...)
+	// --- context hint (grates, crates...)
 	const auto* prompt = active_level_prompt();
 
 	if (prompt == nullptr)
@@ -10413,7 +10575,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 		hd_text(out, font_mid, *prompt, W / 2.0F, H * 0.60F, 30.0F * S, hd_alpha(hd_gold, pulse), 1);
 	}
 
-	// --- meccaniche dei livelli della mod: ossigeno, ripetitori, boss
+	// --- mechanics of the mod levels: oxygen, relays, boss
 	{
 		const auto h = world_hud();
 
@@ -10438,7 +10600,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 
 			if (h.meteor == 2)
 			{
-				// strisce luminose che cadono di traverso
+				// bright streaks falling at an angle
 				static const auto t_tr = hd_tex("tracer");
 
 				for (auto i = 0; i < 26; ++i)
@@ -10474,7 +10636,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 		}
 	}
 
-	// --- mirino discreto
+	// --- discreet sight
 	{
 		const auto cx = W / 2.0F;
 		const auto cy = H / 2.0F;
@@ -10486,7 +10648,7 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 } // namespace bstone_mod
 
 // ==========================================================================
-// [mod] Servizi per bstone_mod_world.cpp
+// [mod] Services for bstone_mod_world.cpp
 // ==========================================================================
 
 namespace bstone_mod {
@@ -10516,7 +10678,7 @@ void alert_guards(double x, double y, double radius)
 	alert_around(x, y, radius);
 }
 
-// Globo di acido di Goldfire: lento e largo, si schiva spostandosi o stando dietro un riparo.
+// Goldfire's acid globe: slow and wide, dodge it by moving or taking cover.
 void spawn_acid(objtype* attacker, double angle_offset, double speed, int damage)
 {
 	if (player == nullptr || attacker == nullptr)
@@ -10643,7 +10805,7 @@ bool uses_magazines()
 	return bstone_mod_is_aog();
 }
 
-// usata solo dalle prove automatiche
+// used only by the automatic tests
 void bstone_mod_autosave_for_test()
 {
 	autosave_now();

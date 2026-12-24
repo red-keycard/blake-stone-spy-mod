@@ -1,4 +1,4 @@
-"""Musica ambient di suspense, generata proceduralmente (loop senza stacchi)."""
+"""Ambient suspense music, made procedurally (seamless loops)."""
 import os
 import subprocess
 import sys
@@ -11,7 +11,7 @@ OUT = sys.argv[1]
 
 
 def note(n):
-    """Frequenza di una nota MIDI."""
+    """Frequency of a MIDI note."""
     return 440.0 * 2 ** ((n - 69) / 12)
 
 
@@ -24,7 +24,7 @@ def bp(x, lo, hi, order=2):
 
 
 def smooth_noise(rng, n, points):
-    """Curva casuale lenta tra 0 e 1."""
+    """Slow random curve between 0 and 1."""
     k = rng.random(points + 1)
     xs = np.linspace(0, n, points + 1)
     return np.interp(np.arange(n), xs, k)
@@ -52,7 +52,7 @@ def drone(rng, n, root, detune=0.15):
         x = np.zeros(n)
         for f, g in ((root, 1.0), (root * 1.5, 0.45), (root * 2, 0.35)):
             fd = f * (1 + (rng.random() - 0.5) * detune / 100)
-            # forma "sega" morbida con poche armoniche, ognuna con un'evoluzione lenta
+            # soft sawtooth with few harmonics, each with its own slow evolution
             for h in range(1, 9):
                 mod = 0.35 + 0.65 * smooth_noise(rng, n, 12)
                 x += g * np.sin(2 * np.pi * fd * h * t + rng.random() * 6) / h * mod * (0.9 ** h)
@@ -153,7 +153,7 @@ def make_track(seed, root_midi, minutes, bpm):
     mixbus += wind(rng, n)
 
     r = root_midi + 24
-    # progressione minore con seconde minori (dissonanze da suspense)
+    # minor progression with minor seconds (suspense dissonances)
     chords = [
         [r, r + 3, r + 7],
         [r - 1, r + 3, r + 6],
@@ -169,7 +169,7 @@ def make_track(seed, root_midi, minutes, bpm):
     mixbus += tension_strings(rng, n, [r + 12, r + 13, r + 19], [(sec * 0.35, sec * 0.55), (sec * 0.75, sec * 0.92)])
 
     wet = reverb(mixbus, 6.0, 1.8, 0.4, seed)
-    # loop senza stacchi: la coda del riverbero torna sull'inizio
+    # seamless loop: the reverb tail wraps to the start
     tail = wet[n:]
     wet = wet[:n].copy()
     wet[: len(tail)] += tail

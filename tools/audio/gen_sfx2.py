@@ -5,7 +5,7 @@ import gen_sfx as g
 from gen_sfx import *
 
 def switch():
-    # leva industriale: scatto metallico + clunk + relè + ronzio che si accende
+    # industrial lever: metallic click + clunk + relay + hum starting up
     s=0.9
     click1=pad(mech_click(4200,0.03,0.003),s)
     t=t_axis(0.25)
@@ -22,22 +22,22 @@ def switch():
 
 def teleport(arrive=True):
     s=1.3; t=t_axis(s)
-    # sweep: in arrivo scende, in partenza sale
+    # sweep: falls when arriving, rises when leaving
     f0,f1=(1800,180) if arrive else (180,1800)
     f=f0*(f1/f0)**(t/s)
     ph=2*np.pi*np.cumsum(f)/SR
     env=np.sin(np.pi*np.minimum(t/s,1))**0.7
     sweep=(np.sin(ph)+0.4*np.sin(2*ph+0.5)+0.2*np.sin(3.01*ph))*env*0.35
-    # scintillio granulare
+    # granular sparkle
     sh=np.zeros(len(t)); r=np.random.default_rng(5 if arrive else 6)
     for _ in range(70):
         st=int(r.uniform(0.05,1.1)*SR); fr=r.uniform(2500,8000); d=int(SR*0.05)
         tt=np.arange(d)/SR
         if st+d<len(t): sh[st:st+d]+=np.sin(2*np.pi*fr*tt)*np.exp(-tt/0.012)*r.uniform(0.1,0.3)
     sh*=env
-    # aria che si sposta
+    # air being displaced
     whoosh=bp(noise(s),400,4000)*env*0.35
-    # colpo grave di materializzazione (alla fine in arrivo, all'inizio in partenza)
+    # low materialisation thump (at the end when arriving, at the start when leaving)
     tb=t_axis(0.5)
     boom=(np.sin(2*np.pi*55*tb*(1-0.3*tb))*np.exp(-tb/0.15)+lp(noise(0.5),300)*np.exp(-tb/0.06)*0.8)*1.1
     off=int(SR*(0.95 if arrive else 0.0))

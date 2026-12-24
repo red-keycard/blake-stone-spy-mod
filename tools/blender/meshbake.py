@@ -1,11 +1,11 @@
-"""Dai modelli Blender ai modelli 3D del gioco: una mesh di triangoli e una texture gia' illuminata.
+"""From Blender models to the 3D models of the game: a triangle mesh and an already lit texture.
 
-1. gather()   unisce gli oggetti della scena in una mesh sola (triangoli + materiale + pezzo)
-2. unwrap()   distende le facce sulla texture
-3. light()    Cycles calcola solo la luce (ombre e rimbalzi), poi la si ripulisce
-4. paint()    il colore si dipinge punto per punto conoscendo posizione, direzione e materiale
-Il risultato (npz + png) lo monta nella mappa tools/artgen/meshkit.py.
-Unita': 1 = una casella. X est, Y nord (avanti), Z su.
+1. gather()   joins the scene objects in one mesh (triangles + material + piece)
+2. unwrap()   lays the faces out on the texture
+3. light()    Cycles computes only the light (shadows and bounces), then it is cleaned
+4. paint()    the colour is painted point by point knowing position, direction and material
+The result (npz + png) is mounted in the map by tools/artgen/meshkit.py.
+Units: 1 = one tile. X east, Y north (forward), Z up.
 """
 import math
 import os
@@ -19,7 +19,7 @@ import fpw
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOD = os.path.abspath(os.path.join(HERE, '..', '..', 'mod', 'bstone_mod'))
 DATA = os.path.join(HERE, 'meshes')
-SRC = {}                      # nome materiale -> (colore, emissione)
+SRC = {}                      # material name -> (colour, emission)
 
 
 def reset():
@@ -29,7 +29,7 @@ def reset():
 
 
 def M(name, col=None, emit=0.0):
-    """materiale: colore di base (usato per i rimbalzi della luce) ed eventuale emissione"""
+    """material: base colour (used for the light bounces) and optional emission"""
     if name not in SRC:
         assert col is not None, name
         SRC[name] = (tuple(col), emit)
@@ -37,7 +37,7 @@ def M(name, col=None, emit=0.0):
 
 
 def poly(verts, faces, m, smooth=False):
-    """mesh diretta; le facce sono antiorarie viste da fuori"""
+    """direct mesh; faces are counterclockwise seen from outside"""
     me = bpy.data.meshes.new('p')
     me.from_pydata([tuple(v) for v in verts], [], faces)
     o = bpy.data.objects.new('p', me)
@@ -49,7 +49,7 @@ def poly(verts, faces, m, smooth=False):
 
 
 def face_to(pts, m, to):
-    """faccia piana girata verso la direzione `to`"""
+    """flat face turned towards the direction `to`"""
     p = np.array(pts, float)
     n = np.zeros(3)
     for i in range(1, len(p) - 1):
@@ -58,7 +58,7 @@ def face_to(pts, m, to):
 
 
 def loft(rings, m, smooth=True, cap0=False, cap1=False, closed=True, inward=False):
-    """superficie tra anelli di punti con lo stesso numero di vertici, girata verso fuori (o verso dentro)"""
+    """surface between rings of points with the same number of vertices, turned outwards (or inwards)"""
     n = len(rings[0])
     v = np.array([p for r in rings for p in r], float)
     f = []
@@ -82,7 +82,7 @@ def loft(rings, m, smooth=True, cap0=False, cap1=False, closed=True, inward=Fals
 
 
 def gather(part_of=None):
-    """tutti gli oggetti -> vertici (T,3,3), normali d'angolo (T,3,3), materiale (T), nomi"""
+    """all objects -> vertices (T,3,3), corner normals (T,3,3), material (T), names"""
     dg = bpy.context.evaluated_depsgraph_get()
     P, Nn, I, names = [], [], [], []
     for o in list(bpy.context.scene.objects):
@@ -115,21 +115,21 @@ def gather(part_of=None):
 
 
 def unwrap(P, I, names, size, angle=50, margin=3):
-    """mesh unica con le facce distese; restituisce l'oggetto e le uv (T,3,2)"""
+    """single mesh with the faces laid out; returns the object and the uv (T,3,2)"""
     for o in list(bpy.context.scene.objects):
         if o.type == 'MESH':
             bpy.data.objects.remove(o)
-    # vertici uniti: le isole restano intere
+    # merged vertices: the islands stay whole
     key = np.round(P.reshape(-1, 3), 4)
     uq, inv = np.unique(key, axis=0, return_inverse=True)
     tri = inv.reshape(-1, 3)
-    me = bpy.data.meshes.new('tutto')
+    me = bpy.data.meshes.new('everything')
     me.from_pydata(uq.tolist(), [], tri.tolist())
-    o = bpy.data.objects.new('tutto', me)
+    o = bpy.data.objects.new('everything', me)
     bpy.context.scene.collection.objects.link(o)
     for n in names:
         me.materials.append(bpy.data.materials[n])
-    assert len(me.polygons) == len(P), 'facce perse'
+    assert len(me.polygons) == len(P), 'faces lost'
     me.polygons.foreach_set('material_index', I)
     bpy.context.view_layer.objects.active = o
     o.select_set(True)
@@ -140,20 +140,20 @@ def unwrap(P, I, names, size, angle=50, margin=3):
     uv = np.empty(len(me.loops) * 2, np.float32)
     me.uv_layers[0].data.foreach_get('uv', uv)
     uv = uv.reshape(-1, 3, 2)
-    # se avanza spazio si ingrandisce tutto
+    # if there is room left everything is enlarged
     k = uv.reshape(-1, 2).max(0)
     return o, uv, k
 
 
 def light(o, size, samples=48, bounces=3):
-    """solo la luce che arriva sulla superficie (senza il colore)"""
+    """only the light reaching the surface (without the colour)"""
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
     sc.cycles.device = 'CPU'
     sc.cycles.samples = samples
     sc.cycles.max_bounces = bounces
     sc.cycles.diffuse_bounces = bounces
-    img = bpy.data.images.new('luce', size, size, float_buffer=True, alpha=False)
+    img = bpy.data.images.new('light', size, size, float_buffer=True, alpha=False)
     for m in o.data.materials:
         nt = m.node_tree
         n = nt.nodes.new('ShaderNodeTexImage'); n.image = img; nt.nodes.active = n
@@ -162,11 +162,11 @@ def light(o, size, samples=48, bounces=3):
     b.margin = 4
     bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=4)
     a = np.empty(size * size * 4, np.float32); img.pixels.foreach_get(a)
-    return a.reshape(size, size, 4)[::-1, :, :3].copy()          # riga 0 = alto
+    return a.reshape(size, size, 4)[::-1, :, :3].copy()          # row 0 = top
 
 
 def prune(P, Nn, I, names, keep=None):
-    """toglie i triangoli che nessuno puo' vedere: quelli a cui non arriva nemmeno un filo di luce"""
+    """removes the triangles nobody can see: those that receive no light at all"""
     o, uv, _ = unwrap(P, I, names, 1024, margin=2)
     for m in o.data.materials: m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0.0
     for ob in bpy.context.scene.objects: ob.select_set(ob == o)
@@ -176,17 +176,17 @@ def prune(P, Nn, I, names, keep=None):
     n = 9; w = np.array([[i + .33, j + .33, n - i - j + .34] for i in range(n + 1) for j in range(n + 1 - i)]) / (n + 1)
     for k in w:
         q = np.einsum('k,tkc->tc', k, uv); ok |= li[np.clip(((1 - q[:, 1]) * 1024).astype(int), 0, 1023), np.clip((q[:, 0] * 1024).astype(int), 0, 1023)] > .003
-    # le facce grandi restano comunque: possono spuntare da dietro un pannello in un punto non controllato
+    # large faces stay anyway: they may show from behind a panel at a point not checked
     ok |= np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) / 2 > .12
     if keep is not None: ok &= keep
-    print(f'  potati {int((~ok).sum())} triangoli su {len(ok)}')
+    print(f'  pruned {int((~ok).sum())} triangles out of {len(ok)}')
     for m in o.data.materials:
         for n in [n for n in m.node_tree.nodes if n.type == 'TEX_IMAGE']: m.node_tree.nodes.remove(n)
     return P[ok], Nn[ok], I[ok], ok
 
 
 def raster(P, Nn, I, uv, size):
-    """per ogni punto della texture: posizione, normale, materiale (-1 = vuoto)"""
+    """for every texture point: position, normal, material (-1 = empty)"""
     pos = np.zeros((size, size, 3), np.float32); nor = np.zeros((size, size, 3), np.float32); mid = np.full((size, size), -1, np.int32)
     px = uv.copy(); px[..., 0] *= size; px[..., 1] = (1 - px[..., 1]) * size
     for t in range(len(P)):
@@ -200,7 +200,7 @@ def raster(P, Nn, I, uv, size):
         l0 = ((b[1] - c[1]) * (gx - c[0]) + (c[0] - b[0]) * (gy - c[1])) / den
         l1 = ((c[1] - a[1]) * (gx - c[0]) + (a[0] - c[0]) * (gy - c[1])) / den
         l2 = 1 - l0 - l1
-        # mezzo pixel di tolleranza ai bordi
+        # half a pixel of tolerance at the edges
         h = np.sqrt(abs(den)) if abs(den) > 1 else 1.0
         e = min(.5, .7 / h)
         k = (l0 >= -e) & (l1 >= -e) & (l2 >= -e)
@@ -218,7 +218,7 @@ def raster(P, Nn, I, uv, size):
 
 
 def fill_edges(rgb, mask, n=6):
-    """allarga il colore oltre il bordo delle isole, cosi' le versioni ridotte non sbavano"""
+    """spreads the colour beyond the island edges, so the reduced versions do not bleed"""
     rgb = rgb.copy(); mask = mask.copy()
     ker = np.ones((3, 3), np.float32)
     for _ in range(n):
@@ -232,7 +232,7 @@ def fill_edges(rgb, mask, n=6):
 
 
 def clean_light(li, mask, k=2.2):
-    """toglie la grana lasciando i bordi delle ombre"""
+    """removes the grain and keeps the shadow edges"""
     li = fill_edges(li.astype(np.float32), mask, 4)
     d = np.sqrt(np.clip(li, 0, 16))
     d = cv2.bilateralFilter(d, 7, .16, k)
@@ -241,14 +241,14 @@ def clean_light(li, mask, k=2.2):
 
 
 def tone(x):
-    """da luce lineare a immagine, morbida sulle alte luci"""
+    """from linear light to image, soft on the highlights"""
     x = np.clip(x, 0, None)
     x = x * (1 + x / 6.0) / (1 + x)
     return np.clip(x * 1.55, 0, 1) ** (1 / 2.2)
 
 
 def save_png(name, rgb):
-    """niente trasparenza: 8 bit"""
+    """no transparency: 8 bit"""
     a = np.clip(rgb * 255 + .5, 0, 255).astype(np.uint8)
     cv2.imwrite(os.path.join(MOD, 'hd', name + '.png'), a[..., ::-1], [cv2.IMWRITE_PNG_COMPRESSION, 9])
     print('  hd/' + name + '.png', os.path.getsize(os.path.join(MOD, 'hd', name + '.png')) // 1024, 'KB', a.shape)
@@ -260,7 +260,7 @@ def hash2(a, b, seed=0):
 
 
 def noise(pos, scale, seed=0):
-    """rumore morbido 3D (somma di tre tagli 2D, basta per lo sporco)"""
+    """soft 3D noise (sum of three 2D cuts, enough for the dirt)"""
     rng = np.random.default_rng(seed)
     g = rng.random((64, 64)).astype(np.float32)
     out = 0
@@ -272,6 +272,6 @@ def noise(pos, scale, seed=0):
 
 
 def lines(c, step, off=0.0, w=.012):
-    """1 sulla riga, 0 fuori: fughe tra i pannelli"""
+    """1 on the line, 0 outside: joints between the panels"""
     d = np.abs((c - off + step / 2) % step - step / 2)
     return np.clip(1 - d / w, 0, 1)

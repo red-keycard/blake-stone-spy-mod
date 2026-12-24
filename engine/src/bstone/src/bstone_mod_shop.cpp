@@ -1,9 +1,9 @@
 /*
-Mod per BStone: terminale di rifornimento tra un piano e l'altro.
+BStone mod: supply terminal between floors.
 
-Quando si prende l'ascensore compare un terminale dove spendere i crediti
-guadagnati con oro, soldi e punti: kit medici, munizioni, granate, dardi,
-le due armi potenti del mod e due potenziamenti.
+Taking the elevator opens a terminal where you spend the credits
+earned with gold, money and points: medkits, ammo, grenades, bolts,
+the two powerful weapons of the mod and two upgrades.
 */
 
 #include "bstone_mod.h"
@@ -245,7 +245,7 @@ private:
 	{
 		std::fill(fb_.begin(), fb_.end(), c_bg_);
 
-		// sfondo a righe tipo monitor
+		// striped background like a monitor
 		for (auto y = 0; y < sh; y += 3)
 		{
 			for (auto x = 0; x < sw; ++x)
@@ -409,7 +409,7 @@ void Shop::run()
 
 
 // ==========================================================================
-// Rapporto di fine piano: valutazione dell'agente
+// End of floor report: evaluation of the agent
 // ==========================================================================
 
 class TerminalScreen
@@ -537,7 +537,7 @@ void Report::run(const FloorReport& r)
 {
 	init_colors();
 
-	// valutazione
+	// rating
 	const auto minutes = static_cast<int>(r.time) / 60;
 	const auto seconds = static_cast<int>(r.time) % 60;
 	const auto open_kills = r.kills - r.silent_kills;
@@ -564,13 +564,13 @@ void Report::run(const FloorReport& r)
 		rating_color = c_red_;
 	}
 
-	// punteggio: premia entrambi gli stili
+	// score: rewards both styles
 	auto score = 1000;
-	score += std::max(0, 600 - static_cast<int>(r.time)) ;                 // velocita'
-	score += r.spotted == 0 ? 600 : std::max(0, 300 - r.spotted * 100);     // mai visto
-	score += r.alarms == 0 ? 500 : 0;                                       // nessun allarme
-	score += r.silent_kills * 60 + open_kills * 30;                         // eliminazioni
-	score += r.allies * 150 + r.traitors_stopped * 250;                     // scienziati
+	score += std::max(0, 600 - static_cast<int>(r.time)) ;                 // speed'
+	score += r.spotted == 0 ? 600 : std::max(0, 300 - r.spotted * 100);     // never seen
+	score += r.alarms == 0 ? 500 : 0;                                       // no alarm
+	score += r.silent_kills * 60 + open_kills * 30;                         // kills
+	score += r.allies * 150 + r.traitors_stopped * 250;                     // scientists
 
 	if (rating == "COMMANDO")
 	{
@@ -611,7 +611,7 @@ void Report::run(const FloorReport& r)
 		in_handle_events();
 		in_clear_mouse_deltas();
 
-		// le righe compaiono una alla volta, poi la qualifica
+		// the lines appear one at a time, then the rank
 		const auto want = std::min(static_cast<int>(lines.size()), static_cast<int>(t / 0.22));
 
 		if (want > shown)
@@ -683,7 +683,7 @@ void Report::run(const FloorReport& r)
 		{
 			if (!show_rating)
 			{
-				// prima pressione: mostra subito tutto
+				// first press: shows everything at once
 				shown = static_cast<int>(lines.size());
 				IN_ClearKeysDown();
 				sys_sleep_for(150);
@@ -707,7 +707,7 @@ void Report::run(const FloorReport& r)
 
 
 // ==========================================================================
-// Briefing di missione: il controllo dell'intelligence spiega perche' e dove si va
+// Mission briefing: intelligence control explains why and where you are going
 // ==========================================================================
 
 struct BriefingText
@@ -716,7 +716,7 @@ struct BriefingText
 	const char* lines[9];
 };
 
-// missioni ancora da finire, scritte dal gioco prima del briefing 7
+// missions still to finish, written by the game before briefing 7
 std::string missing_missions;
 
 const BriefingText briefings[8] = {
@@ -839,7 +839,7 @@ void Briefing::run(int episode, int dossier_count)
 		in_handle_events();
 		in_clear_mouse_deltas();
 
-		// macchina da scrivere: 55 caratteri al secondo
+		// typewriter: 55 characters per second
 		const auto typed = skip ? total_chars : static_cast<int>(t * 55.0);
 		const auto finished = typed >= total_chars;
 
@@ -912,7 +912,7 @@ void Briefing::run(int episode, int dossier_count)
 
 
 // ==========================================================================
-// Area di sviluppo: salto a missione e piano, aiuti per provare le modifiche
+// Developer area: jump to mission and floor, helpers to test changes
 // ==========================================================================
 
 class DevMenu : public TerminalScreen

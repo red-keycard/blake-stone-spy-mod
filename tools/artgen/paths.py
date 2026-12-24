@@ -1,4 +1,4 @@
-"""Percorsi del repository usati dai generatori (nessun percorso assoluto nel codice)."""
+"""Repository paths used by the generators (no absolute path in the code)."""
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))

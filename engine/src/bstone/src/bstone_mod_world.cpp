@@ -1,15 +1,15 @@
 /*
-Mod per BStone: creature, veicoli e meccaniche dei livelli della mod.
+BStone mod: creatures, vehicles and mechanics of the mod levels.
 
-- Attori nuovi (obclass = blakeobj, mai usata dal gioco; il tipo sta in ob->ammo): cani da guardia,
-  droni armati, topi, muletto in movimento, Ufficiale di Rotta, Goldfire e Goldfire mutato.
-  Si mettono in mappa con i codici 800-819 (vedi notes/MAPPE.md). Un solo stato del motore
-  (s_mod_actor, registrato in states_list) cosi' i salvataggi funzionano.
-- Passaggi tra livelli (scale, portelli): maps/map_<n>_exits.txt.
-- Passeggiata sullo scafo: ossigeno, micrometeoriti, ripetitori.
-- Cargo: oblo' con le stelle che scorrono, console del ponte.
-- Tetto della villa: kit medici che ricompaiono, barra della vita del boss.
-- Suoni d'ambiente per livello.
+- New actors (obclass = blakeobj, never used by the game; the type is in ob->ammo): guard dogs,
+  armed drones, rats, moving forklift, Navigation Officer, Goldfire and mutated Goldfire.
+  Placed in the map with codes 800-819 (see notes/MAPS.md). A single engine state
+  (s_mod_actor, registered in states_list) so that saves work.
+- Passages between levels (stairs, hatches): maps/map_<n>_exits.txt.
+- Walk on the hull: oxygen, micrometeoroids, relays.
+- Cargo ship: portholes with moving stars, bridge console.
+- Villa roof: medkits that come back, boss health bar.
+- Ambient sounds per level.
 */
 
 #include "bstone_mod_file.h"
@@ -69,7 +69,7 @@ enum Kind
 	mk_forklift,
 };
 
-// fasi (ob->temp2)
+// phases (ob->temp2)
 enum Phase
 {
 	ph_idle,
@@ -84,10 +84,10 @@ enum Phase
 };
 
 constexpr int key_engine = 9102;
-constexpr int code_first = 800;     // codici mappa degli attori
+constexpr int code_first = 800;     // map codes of the actors
 constexpr int street_code_first = 830;
 constexpr int spr_street_first = 1040;
-constexpr int heal_code = 819;      // kit medico che ricompare
+constexpr int heal_code = 819;      // medkit that comes back
 
 constexpr int spr_dog_run = 1000;
 constexpr int spr_dog_bite = 1004;
@@ -97,8 +97,8 @@ constexpr int spr_dog_idle = 1009;
 constexpr int spr_drone = 1010;
 constexpr int spr_drone_shoot = 1012;
 constexpr int spr_drone_die = 1013;
-constexpr int spr_rat = 1015;       // destra 1015-1016, sinistra 1017-1018
-constexpr int spr_fork = 1019;      // fronte, retro, sinistra, destra
+constexpr int spr_rat = 1015;       // right 1015-1016, left 1017-1018
+constexpr int spr_fork = 1019;      // front, back, left, right
 constexpr int spr_beast = 1023;
 constexpr int spr_beast_throw = 1027;
 constexpr int spr_beast_pain = 1029;
@@ -112,7 +112,7 @@ constexpr int spr_o2 = 977;
 constexpr int spr_repeater_on = 978;
 constexpr int spr_repeater_off = 979;
 
-constexpr int spr_clamp_on = 1060;      // comandi dell'hangar: acceso = da fare, +1 = fatto
+constexpr int spr_clamp_on = 1060;      // hangar controls: lit = to do, +1 = done
 constexpr int spr_pump_on = 1062;
 constexpr int spr_gate_on = 1064;
 
@@ -129,15 +129,15 @@ constexpr int lv_villa_roof = 89;
 struct ExitZone
 {
 	int x0, y0, x1, y1;
-	int target;          // piano della stessa missione
-	int need_key;        // -1 = nessuna condizione, altrimenti indice della tessera
+	int target;          // floor of the same mission
+	int need_key;        // -1 = no condition, otherwise index of the card
 };
 
 std::vector<ExitZone> exits;
-std::vector<int> shelters;               // aree al riparo (scafo)
-std::vector<std::pair<int, int>> heals;  // kit che ricompaiono
+std::vector<int> shelters;               // sheltered areas (hull)
+std::vector<std::pair<int, int>> heals;  // kits that come back
 std::vector<double> heal_timers;
-std::vector<int> star_pages;             // pagine dei muri con gli oblo'
+std::vector<int> star_pages;             // wall pages with the portholes'
 
 int level = -1;
 double level_time = 0.0;
@@ -162,10 +162,10 @@ double exit_msg_cd = 0.0;
 std::string prompt;
 double gate_lift = 0.0;
 double clamp_lift[2] = {0.0, 0.0};
-double launch_timer = -1.0;             // secondi al decollo
+double launch_timer = -1.0;             // seconds to take-off
 bool launch_second_squad = false;
 bool take_off = false;
-bool ship_left = false;                 // baia: Blake e' uscito dalla nave
+bool ship_left = false;                 // bay: Blake has left the ship
 
 double rnd()
 {
@@ -177,7 +177,7 @@ double dist_to_player(const objtype* ob)
 	return std::hypot(player->x - ob->x, player->y - ob->y);
 }
 
-// suono posizionato: volume con la distanza, lato in base a dove guarda il giocatore
+// positioned sound: volume by distance, side by where the player is looking
 void sound_at(const char* name, double x, double y, double gain, double range = 14.0)
 {
 	const auto dx = x - player->x;
@@ -218,13 +218,13 @@ void set_phase(objtype* ob, int phase)
 	ob->temp3 = 0;
 }
 
-// animazione: fotogramma n-esimo a "wait" tic l'uno
+// animation: n-th frame at "wait" tics each
 int frame_of(const objtype* ob, int wait, int count)
 {
 	return (static_cast<int>(ob->temp3) / wait) % count;
 }
 
-// inseguimento a caselle, stesso schema di T_Chase
+// tile based chase, same scheme as T_Chase
 bool chase(objtype* ob, double speed)
 {
 	auto move = speed * tics;
@@ -279,7 +279,7 @@ bool noise_heard(const objtype* ob)
 	return player_is_alarming() && dist_to_player(ob) < 11.0;
 }
 
-// ----------------------------------------------------------------- cani
+// ----------------------------------------------------------------- dogs
 
 void think_dog(objtype* ob)
 {
@@ -291,7 +291,7 @@ void think_dog(objtype* ob)
 		case ph_idle:
 			ob->temp1 = spr_dog_idle;
 
-			// il cane ti fiuta da vicino anche al buio; da lontano deve vederti
+			// the dog smells you nearby even in the dark; from afar it must see you
 			if ((sees && d < (player_hidden() ? 3.5 : 8.5)) || d < 1.8 || (sees && noise_heard(ob)))
 			{
 				ob->flags |= FL_ATTACKMODE;
@@ -365,7 +365,7 @@ void think_dog(objtype* ob)
 	}
 }
 
-// ----------------------------------------------------------------- droni
+// ----------------------------------------------------------------- drones
 
 void think_drone(objtype* ob)
 {
@@ -391,7 +391,7 @@ void think_drone(objtype* ob)
 			ob->temp1 = static_cast<std::int16_t>(spr_drone + frame_of(ob, 14, 2));
 			ob->angle = static_cast<std::int16_t>(ob->angle - tics);
 
-			// resta a mezza distanza: si avvicina se sei lontano o nascosto
+			// stays at medium distance: comes closer if you are far or hidden
 			if (!sees || d > 4.0)
 			{
 				chase(ob, 0.026);
@@ -406,7 +406,7 @@ void think_drone(objtype* ob)
 		case ph_attack:
 			ob->temp1 = static_cast<std::int16_t>((ob->temp3 / 6) % 2 == 0 ? spr_drone_shoot : spr_drone);
 
-			// due colpi ravvicinati
+			// two shots close together
 			for (auto k = 0; k < 2; ++k)
 			{
 				if (ob->temp3 >= 8 + (k * 12) && (ob->flags2 & (1 << k)) == 0)
@@ -440,7 +440,7 @@ void think_drone(objtype* ob)
 
 			if (ob->temp3 > 16)
 			{
-				ob->state = nullptr; // esploso: sparisce
+				ob->state = nullptr; // exploded: disappears
 			}
 			break;
 
@@ -466,7 +466,7 @@ void think_rat(objtype* ob)
 
 	if (!running)
 	{
-		// fermo ad annusare; scappa se ti avvicini
+		// sniffing in place; runs away if you come near
 		if (d < 2.6 || ob->temp3 > ob->hitpoints)
 		{
 			auto a = rnd() * 6.2832;
@@ -489,7 +489,7 @@ void think_rat(objtype* ob)
 		const auto nx = ob->x + (std::cos(a) * step);
 		const auto ny = ob->y + (std::sin(a) * step);
 
-		// tiene il muso lontano dai muri
+		// keeps its muzzle away from the walls
 		if (open_floor(nx + (std::cos(a) * 0.25), ny + (std::sin(a) * 0.25)))
 		{
 			ob->x = nx;
@@ -509,7 +509,7 @@ void think_rat(objtype* ob)
 		}
 	}
 
-	// profilo: destra o sinistra rispetto a chi guarda
+	// profile: right or left for the viewer
 	const auto pa = player->angle * 3.14159265358979 / 180.0;
 	const auto a = ob->angle / 57.29578;
 	const auto right = (std::cos(a) * std::sin(pa)) + (std::sin(a) * std::cos(pa));
@@ -517,7 +517,7 @@ void think_rat(objtype* ob)
 	ob->temp1 = static_cast<std::int16_t>(spr_rat + (right >= 0.0 ? 0 : 2) + f);
 }
 
-// ----------------------------------------------------------------- muletto
+// ----------------------------------------------------------------- forklift
 
 void think_forklift(objtype* ob)
 {
@@ -529,7 +529,7 @@ void think_forklift(objtype* ob)
 
 	if (ob->temp2 == ph_chase)
 	{
-		// procede verso la casella (tilex, tiley); si ferma se hai Blake davanti
+		// moves towards tile (tilex, tiley); stops if Blake is in front
 		const auto ax = player->x - ob->x;
 		const auto ay = player->y - ob->y;
 		const auto along = (ax * fx) + (ay * fy);
@@ -578,7 +578,7 @@ void think_forklift(objtype* ob)
 	}
 	else if (ob->temp3 > 110)
 	{
-		// fine corsa: scarica, si gira e riparte con il cicalino di retromarcia
+		// end of the lane: unloads, turns and leaves with the reversing beeper
 		ob->angle = static_cast<std::int16_t>((ob->angle + 2) & 3);
 		set_phase(ob, ph_chase);
 		sound_at("forklift_beep", ob->x, ob->y, 0.5, 14.0);
@@ -593,7 +593,7 @@ void think_forklift(objtype* ob)
 	ob->temp1 = static_cast<std::int16_t>(spr_fork + (dot > 0.75 ? 0 : (dot < -0.75 ? 1 : (cross > 0.0 ? 3 : 2))));
 }
 
-// ----------------------------------------------------------------- Ufficiale di Rotta
+// ----------------------------------------------------------------- Navigation Officer
 
 void think_officer(objtype* ob)
 {
@@ -731,7 +731,7 @@ void think_goldfire(objtype* ob)
 
 		case ph_morph:
 		{
-			// lampi: l'uomo e la bestia si alternano sempre piu' in fretta
+			// flashes: man and beast alternate faster and faster
 			const auto t = static_cast<int>(ob->temp3);
 			const auto beat = std::max(4, 22 - (t / 10));
 			ob->temp1 = static_cast<std::int16_t>((t / beat) % 2 == 0 ? SPR_GOLD_PAIN_1 : spr_beast_throw);
@@ -786,7 +786,7 @@ void think_beast(objtype* ob)
 			if (sees && d < 1.6)
 			{
 				ob->flags2 = 0;
-				ob->linc = 1; // artigli
+				ob->linc = 1; // claws
 				set_phase(ob, ph_attack);
 				break;
 			}
@@ -796,7 +796,7 @@ void think_beast(objtype* ob)
 			if (sees && ob->angle <= 0)
 			{
 				ob->flags2 = 0;
-				ob->linc = 0; // acido
+				ob->linc = 0; // acid
 				set_phase(ob, ph_attack);
 				play_effect_gain("beast_roar", 0.55F, 0.0F);
 			}
@@ -825,7 +825,7 @@ void think_beast(objtype* ob)
 			}
 			else
 			{
-				// tre o cinque globi di acido a ventaglio: lenti, si schivano o ci si ripara
+				// a fan of three or five acid globes: slow, dodge them or take cover
 				ob->temp1 = static_cast<std::int16_t>(ob->temp3 < 26 ? spr_beast_throw : spr_beast_throw + 1);
 				const auto volleys = rage > 1.3 ? 2 : 1;
 
@@ -851,7 +851,7 @@ void think_beast(objtype* ob)
 				}
 			}
 
-			// a due terzi e a un terzo della vita chiama rinforzi
+			// at two thirds and one third of its life it calls reinforcements
 			break;
 
 		case ph_pain:
@@ -887,7 +887,7 @@ void think_beast(objtype* ob)
 			break;
 	}
 
-	// rinforzi: una volta sotto il 66% e una volta sotto il 33%
+	// reinforcements: once below 66% and once below 33%
 	if (ob->temp2 != ph_dying && ob->temp2 != ph_dead)
 	{
 		const auto stage = life < 0.33 ? 2 : (life < 0.66 ? 1 : 0);
@@ -900,7 +900,7 @@ void think_beast(objtype* ob)
 	}
 }
 
-// ----------------------------------------------------------------- comparsa
+// ----------------------------------------------------------------- spawning
 
 objtype* spawn_actor(int kind, int x, int y, int arg)
 {
@@ -977,7 +977,7 @@ objtype* spawn_actor(int kind, int x, int y, int arg)
 
 void spawn_reinforcements(int count)
 {
-	// droni dai bordi del tetto, lontano dal giocatore
+	// drones from the edges of the roof, far from the player
 	message("GOLDFIRE CALLS\r HIS SECURITY DRONES!", 2);
 	play_effect_gain("alarm_klaxon", 0.5F, 0.0F);
 	auto done = 0;
@@ -1003,7 +1003,7 @@ void spawn_reinforcements(int count)
 	}
 }
 
-// ----------------------------------------------------------------- livelli
+// ----------------------------------------------------------------- levels
 
 std::string map_file(const char* suffix)
 {
@@ -1081,13 +1081,13 @@ void warp_to(int target)
 {
 	if (target == 1)
 	{
-		// piano classico: si arriva come da un viaggio
-		log_text("passaggio al piano 1");
+		// classic floor: you arrive as from a trip
+		log_text("moving to floor 1");
 	}
 
 	for (auto& k : gamestate.numkeys)
 	{
-		k = 0; // le tessere valgono solo nel livello in cui si trovano
+		k = 0; // cards are valid only in the level where they are found
 	}
 
 	request_warp(target);
@@ -1149,7 +1149,7 @@ void update_exits(double dt)
 			return;
 		}
 
-		// cabina dell'ascensore: si parte dopo un attimo, senza premere niente
+		// elevator cabin: leaves after a moment, without pressing anything
 		if (exit_wait <= 0.0)
 		{
 			play_effect_gain(level == lv_hull ? "hatch_open" : "elevator_go", 0.9F, 0.0F);
@@ -1174,7 +1174,7 @@ void update_exits(double dt)
 	exit_wait = 0.0;
 }
 
-// scafo esterno: ossigeno, micrometeoriti, ripetitori
+// outer hull: oxygen, micrometeoroids, relays
 void update_hull(double dt, bool use_pressed)
 {
 	static const double minutes[] = {4.0, 3.2, 2.5, 2.0};
@@ -1183,7 +1183,7 @@ void update_hull(double dt, bool use_pressed)
 
 	if (inside)
 	{
-		oxygen = std::min(100.0, oxygen + (dt * 22.0)); // camere stagne: aria
+		oxygen = std::min(100.0, oxygen + (dt * 22.0)); // airlocks: air
 	}
 	else
 	{
@@ -1244,13 +1244,13 @@ void update_hull(double dt, bool use_pressed)
 		}
 	}
 
-	// --- pioggia di micrometeoriti
+	// --- micrometeoroid shower
 	if (meteor_fall > 0.0)
 	{
 		meteor_fall -= dt;
 		meteor_hit -= dt;
 
-		// impatti tutt'attorno
+		// impacts all around
 		if (rnd() < 0.35 * tics / 3.0)
 		{
 			const auto x = player->x + ((rnd() - 0.5) * 11.0);
@@ -1306,7 +1306,7 @@ void update_hull(double dt, bool use_pressed)
 
 void update_cargo(double dt, bool use_pressed)
 {
-	// oblo': stelle che scorrono
+	// portholes: moving stars
 	star_timer += dt;
 
 	if (star_timer > 0.07)
@@ -1323,7 +1323,7 @@ void update_cargo(double dt, bool use_pressed)
 				continue;
 			}
 
-			// il vetro e' il cerchio di raggio 20 al centro della piastra; memorizzato per colonne
+			// the glass is the circle of radius 20 at the centre of the plate; stored by columns
 			static const auto bg = nearest_palette(4, 6, 16);
 			static const auto s1 = nearest_palette(250, 250, 255);
 			static const auto s2 = nearest_palette(130, 140, 170);
@@ -1363,7 +1363,7 @@ void update_cargo(double dt, bool use_pressed)
 			{
 				play_effect_gain("console_ok", 0.9F, 0.0F);
 
-				// il viaggio finale: si pilota il cargo fino ad Habitat II
+				// the final trip: you fly the cargo ship to Habitat II
 				run_transition(3);
 				warp_to(1);
 			}
@@ -1375,7 +1375,7 @@ void update_cargo(double dt, bool use_pressed)
 	}
 }
 
-constexpr int ship_area = 6;            // la nave ha un'area sua in tutti e due gli hangar
+constexpr int ship_area = 6;            // the ship has its own area in both hangars
 constexpr double gate_open_height = 2.92;
 constexpr double launch_seconds = 40.0;
 
@@ -1384,7 +1384,7 @@ bool aboard()
 	return static_cast<int>(player->areanumber) == ship_area;
 }
 
-// un comando da azionare: true se in questo momento lo si aziona
+// a control to operate: true if it is operated right now
 bool use_control(int shape, const char* text, bool use_pressed)
 {
 	auto* s = find_static(shape, 1.7, true);
@@ -1401,7 +1401,7 @@ bool use_control(int shape, const char* text, bool use_pressed)
 		return false;
 	}
 
-	s->shapenum = static_cast<std::int16_t>(shape + 1); // resta scritto nei salvataggi
+	s->shapenum = static_cast<std::int16_t>(shape + 1); // stays written in the saves
 	play_effect_gain("console_ok", 0.9F, 0.0F);
 	return true;
 }
@@ -1416,7 +1416,7 @@ void slide(double& value, double target, double step)
 	value = value < target ? std::min(target, value + step) : std::max(target, value - step);
 }
 
-// morse: quella a ovest e quella a est si sbloccano ognuna dal suo quadro
+// clamps: the west one and the east one are each released from their own panel
 bool clamp_locked(bool is_east)
 {
 	for (auto* s = statobjlist.data(); laststatobj != nullptr && s != laststatobj; ++s)
@@ -1437,7 +1437,7 @@ void update_hangar(double dt, bool use_pressed)
 
 	if (level_time < 0.5)
 	{
-		// appena entrati o dopo un caricamento: tutto e' gia' al suo posto
+		// just entered or after loading: everything is already in place
 		gate_lift = gate_open ? gate_open_height : 0.0;
 		clamp_lift[0] = clamp_locked(false) ? 0.0 : -0.95;
 		clamp_lift[1] = clamp_locked(true) ? 0.0 : -0.95;
@@ -1467,7 +1467,7 @@ void update_hangar(double dt, bool use_pressed)
 		message("FUEL LINE OPEN.\r THE KESTREL IS TANKING UP", 2);
 	}
 
-	// posto di pilotaggio: tra le due poltrone, guardando avanti
+	// pilot position: between the two seats, looking ahead
 	const auto at_helm = aboard() && player->tiley <= 13;
 
 	if (at_helm && launch_timer < 0.0 && !take_off)
@@ -1506,7 +1506,7 @@ void update_hangar(double dt, bool use_pressed)
 		launch_timer = std::max(0.0, launch_timer - dt);
 		const auto power = 1.0 - (launch_timer / launch_seconds);
 
-		// bagliore dei motori, sempre piu' forte
+		// engine glow, stronger and stronger
 		for (const auto& e : {std::pair<double, double>{30.1, 23.8}, {32.9, 23.8}, {26.5, 23.0}, {36.5, 23.0}})
 		{
 			add_light(e.first, e.second, 1.6 + (2.4 * power), 0.25 + (0.9 * power * (0.85 + (0.15 * rnd()))), 0.25F, 0.6F, 1.0F, 0.06);
@@ -1536,15 +1536,15 @@ void update_hangar(double dt, bool use_pressed)
 	}
 }
 
-// baia d'attracco: appena la nave si apre qualcuno viene a controllare chi e' arrivato
+// docking bay: as soon as the ship opens someone comes to check who has arrived
 void update_bay(double dt)
 {
 	static_cast<void>(dt);
-	gate_lift = gate_open_height; // qui il portellone e' aperto: c'e' il campo di forza
+	gate_lift = gate_open_height; // here the gate is open: there is the force field
 
 	if (level_time < 1.0)
 	{
-		ship_left = !aboard(); // partita ripresa da fuori: l'ispezione c'e' gia' stata
+		ship_left = !aboard(); // game resumed outside: the inspection already took place
 	}
 	else if (!ship_left && !aboard())
 	{
@@ -1590,9 +1590,9 @@ void update_heals(double dt)
 struct Ambient
 {
 	int level;
-	const char* loop;       // suono continuo
+	const char* loop;       // continuous sound
 	float gain;
-	const char* one_shot;   // suono occasionale
+	const char* one_shot;   // occasional sound
 	float shot_gain;
 	double min_wait;
 	double max_wait;
@@ -1635,8 +1635,8 @@ const Ambient* ambient()
 	return nullptr;
 }
 
-// Prova automatica (BSTONE_MOD_WORLD_TEST=1): raggiunge da sola gli obiettivi dei livelli della mod
-// usando le stesse regole del gioco. La lancia scripts/test/objectives.sh.
+// Automatic test (BSTONE_MOD_WORLD_TEST=1): reaches the objectives of the mod levels by itself
+// using the rules of the game. Run by scripts/test/objectives.sh.
 bool test_use = false;
 
 void test_place(double x, double y, int angle)
@@ -1655,7 +1655,7 @@ void find_and_kill_repeater_for_test()
 	{
 		if (s->shapenum == (level == lv_hangar ? spr_clamp_on : spr_repeater_on))
 		{
-			++s->shapenum; // lo sprite "spento" e' sempre il successivo
+			++s->shapenum; // the "off" sprite is always the next one
 			return;
 		}
 	}
@@ -1670,7 +1670,7 @@ void run_world_test()
 		return;
 	}
 
-	// BSTONE_MOD_WORLD_TEST=2: salvataggio e caricamento sullo scafo (il tasto lo preme save-load.sh)
+	// BSTONE_MOD_WORLD_TEST=2: save and load on the hull (save-load.sh presses the key)
 	static const auto test_mode = std::atoi(SDL_getenv("BSTONE_MOD_WORLD_TEST"));
 	static auto save_step = 0;
 
@@ -1688,19 +1688,19 @@ void run_world_test()
 		else if (save_step == 1 && level_time > 4.0)
 		{
 			bstone_mod_autosave_for_test();
-			log_text("prova: salvato, ripetitori accesi " + std::to_string(count_static(level == lv_hangar ? spr_clamp_on : spr_repeater_on)) + ", ossigeno " + std::to_string(static_cast<int>(oxygen)));
+			log_text("test: saved, relays on " + std::to_string(count_static(level == lv_hangar ? spr_clamp_on : spr_repeater_on)) + ", oxygen " + std::to_string(static_cast<int>(oxygen)));
 			save_step = 2;
 		}
 		else if (save_step == 2 && level_time > 5.0)
 		{
 			find_and_kill_repeater_for_test();
 			oxygen = 90.0;
-			log_text("prova: dopo il salvataggio, ripetitori accesi " + std::to_string(count_static(level == lv_hangar ? spr_clamp_on : spr_repeater_on)));
+			log_text("test: after the save, relays on " + std::to_string(count_static(level == lv_hangar ? spr_clamp_on : spr_repeater_on)));
 			save_step = 3;
 		}
 		else if (save_step == 3 && level_time < 4.0)
 		{
-			log_text("prova: caricato, ripetitori accesi " + std::to_string(on) + ", ossigeno " + std::to_string(static_cast<int>(oxygen)));
+			log_text("test: loaded, relays on " + std::to_string(on) + ", oxygen " + std::to_string(static_cast<int>(oxygen)));
 			save_step = 4;
 		}
 
@@ -1743,7 +1743,7 @@ void run_world_test()
 						{
 							test_place(s->tilex + q[0] + 0.5, s->tiley + q[1] + 0.5, q[2]);
 							test_use = true;
-							log_text("prova: comando " + std::to_string(shape) + ", " + world_objective());
+							log_text("test: control " + std::to_string(shape) + ", " + world_objective());
 							return;
 						}
 					}
@@ -1755,12 +1755,12 @@ void run_world_test()
 			if (launch_timer < 0.0)
 			{
 				test_use = true;
-				log_text("prova: ai comandi, " + world_objective());
+				log_text("test: at the controls, " + world_objective());
 			}
 			else if (launch_timer > 3.0 && launch_timer < 18.0)
 			{
-				launch_timer = 2.0; // la prova non aspetta tutto il conto alla rovescia
-				log_text("prova: conto alla rovescia, " + world_objective());
+				launch_timer = 2.0; // the test does not wait for the whole countdown
+				log_text("test: countdown, " + world_objective());
 			}
 			break;
 		}
@@ -1770,7 +1770,7 @@ void run_world_test()
 			{
 				if (mod_actor_kind(ob) == mk_officer && (ob->flags & FL_SHOOTABLE) != 0)
 				{
-					log_text("prova: colpo all'Ufficiale, vita " + std::to_string(ob->hitpoints));
+					log_text("test: hit on the Officer, life " + std::to_string(ob->hitpoints));
 					damage_mod_actor(ob, 200);
 					return;
 				}
@@ -1778,7 +1778,7 @@ void run_world_test()
 
 			test_place(60.3, 32.5, 0);
 			test_use = true;
-			log_text("prova: timone sbloccato " + std::to_string(console_ready));
+			log_text("test: helm unlocked " + std::to_string(console_ready));
 			break;
 
 		case lv_hull:
@@ -1786,7 +1786,7 @@ void run_world_test()
 			{
 				if (s->shapenum == spr_repeater_on)
 				{
-					// accanto al ripetitore, guardandolo, da una casella libera
+					// next to the relay, facing it, from a free tile
 					static const int d[4][3] = {{1, 0, 180}, {-1, 0, 0}, {0, 1, 90}, {0, -1, 270}};
 
 					for (const auto& q : d)
@@ -1795,20 +1795,20 @@ void run_world_test()
 						{
 							test_place(s->tilex + q[0] + 0.5, s->tiley + q[1] + 0.5, q[2]);
 							test_use = true;
-							log_text("prova: ripetitore in " + std::to_string(s->tilex) + "," + std::to_string(s->tiley) + ", ossigeno " + std::to_string(oxygen));
+							log_text("test: relay at " + std::to_string(s->tilex) + "," + std::to_string(s->tiley) + ", oxygen " + std::to_string(oxygen));
 							return;
 						}
 					}
 				}
 			}
 
-			log_text("prova: ripetitori spenti, tessera rossa " + std::to_string(static_cast<int>(gamestate.numkeys[0])));
+			log_text("test: relays off, red card " + std::to_string(static_cast<int>(gamestate.numkeys[0])));
 			test_place(exits[0].x0 + 0.5, exits[0].y0 + 0.5, 0);
 			break;
 
 		case lv_villa_grounds:
 		case lv_villa_floor:
-			log_text("prova: scala verso il piano " + std::to_string(exits[0].target));
+			log_text("test: stairs to floor " + std::to_string(exits[0].target));
 			test_place(exits[0].x0 + 0.5, exits[0].y0 + 0.5, 0);
 			break;
 
@@ -1825,7 +1825,7 @@ void run_world_test()
 
 				if (k == mk_beast && (ob->flags & FL_SHOOTABLE) != 0)
 				{
-					log_text("prova: Goldfire mutato, vita " + std::to_string(ob->hitpoints));
+					log_text("test: mutated Goldfire, life " + std::to_string(ob->hitpoints));
 					damage_mod_actor(ob, 260);
 					return;
 				}
@@ -1839,11 +1839,11 @@ void run_world_test()
 
 } // namespace
 
-// ----------------------------------------------------------------- interfaccia con il motore
+// ----------------------------------------------------------------- interface with the engine
 
 bool spawn_map_actor(int code, int x, int y)
 {
-	// arredi aggiunti dal 1040 in poi: codice mappa 830 + (id - 1040), i primi 16 bloccano il passo
+	// furniture added from 1040 on: map code 830 + (id - 1040), the first 16 block the way
 	if (code >= street_code_first && code < street_code_first + 26)
 	{
 		if (auto* st = SpawnStatic(x, y, 0))
@@ -1852,7 +1852,7 @@ bool spawn_map_actor(int code, int x, int y)
 			st->flags = 0;
 			st->itemnumber = dressing;
 
-			if (code < street_code_first + 16 || code >= street_code_first + 20) // i comandi dell'hangar bloccano
+			if (code < street_code_first + 16 || code >= street_code_first + 20) // the hangar controls block
 			{
 				actorat[x][y] = reinterpret_cast<objtype*>(static_cast<std::uintptr_t>(1));
 			}
@@ -1894,7 +1894,7 @@ bool spawn_map_actor(int code, int x, int y)
 		case 807: spawn_actor(mk_officer, x, y, 0); break;
 		case 808: spawn_actor(mk_goldfire, x, y, 0); break;
 		case 814: case 815: case 816:
-			// cannone rotante e nastro: statici con uno sprite della mod
+			// rotary cannon and belt: statics with a mod sprite
 			if (auto* s = SpawnStatic(x, y, 0))
 			{
 				s->shapenum = static_cast<std::int16_t>(code == 814 ? spr_rotary : (code == 815 ? spr_rotary_belt : spr_dossier));
@@ -1925,7 +1925,7 @@ bool mod_actor_is_machine(const objtype* ob)
 	return mod_actor_kind(ob) == mk_drone;
 }
 
-// Colpo ricevuto: true = gestito qui (DamageActor non deve fare altro)
+// Hit received: true = handled here (DamageActor has nothing else to do)
 bool damage_mod_actor(objtype* ob, int damage)
 {
 	if (ob->obclass != blakeobj)
@@ -1935,7 +1935,7 @@ bool damage_mod_actor(objtype* ob, int damage)
 
 	if ((ob->flags & FL_ATTACKMODE) == 0)
 	{
-		damage *= 2; // colto di sorpresa
+		damage *= 2; // caught by surprise
 	}
 
 	ob->hitpoints = static_cast<std::int16_t>(std::max(-1000, ob->hitpoints - damage));
@@ -1967,7 +1967,7 @@ bool damage_mod_actor(objtype* ob, int damage)
 		return true;
 	}
 
-	// --- abbattuto
+	// --- shot down
 	on_actor_killed(ob);
 	ob->flags &= ~(FL_SHOOTABLE | FL_SOLID);
 	ob->flags |= FL_NONMARK | FL_NEVERMARK | FL_DEADGUY;
@@ -2096,7 +2096,7 @@ void world_update(double dt)
 		}
 	}
 
-	// se si riprende un salvataggio dopo aver battuto l'Ufficiale il timone resta sbloccato
+	// when resuming a save made after beating the Officer the helm stays unlocked
 	if (level == lv_cargo && !console_ready && level_time > 0.5)
 	{
 		auto alive = false;
@@ -2109,7 +2109,7 @@ void world_update(double dt)
 		console_ready = !alive;
 	}
 
-	// boss ritrovato dopo un caricamento
+	// boss found again after loading
 	if (boss == nullptr)
 	{
 		for (auto* ob = player->next; ob != nullptr; ob = ob->next)
@@ -2125,7 +2125,7 @@ void world_update(double dt)
 		}
 	}
 
-	// partita salvata mentre Goldfire era gia' a terra: il finale parte lo stesso
+	// game saved when Goldfire was already down: the ending starts anyway
 	if (level == lv_villa_roof && victory_timer < 0.0 && level_time > 1.0)
 	{
 		for (auto* ob = player->next; ob != nullptr; ob = ob->next)
@@ -2179,7 +2179,7 @@ void world_update(double dt)
 	}
 }
 
-// si parte adesso: vale una volta sola
+// leaving now: works only once
 bool world_take_off()
 {
 	const auto now = take_off;
@@ -2331,7 +2331,7 @@ WorldHud world_hud()
 
 } // namespace bstone_mod
 
-// pensiero di tutti gli attori della mod: una chiamata per fotogramma
+// thinking of all the mod actors: one call per frame
 void T_ModActor(objtype* ob)
 {
 	using namespace bstone_mod;

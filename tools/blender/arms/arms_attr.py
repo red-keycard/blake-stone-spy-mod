@@ -12,7 +12,7 @@ o = bpy.data.objects['arms']
 names = {g.index: g.name for g in o.vertex_groups}
 from collections import Counter
 cnt = Counter(); cntall = Counter()
-# colori per corner -> per vertice
+# colours per corner -> per vertex
 loops = me.loops
 dom = c.domain
 print('domain', dom)

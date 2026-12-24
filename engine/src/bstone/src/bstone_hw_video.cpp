@@ -664,7 +664,7 @@ private:
 	R3rBufferUPtr player_weapon_vb_{};
 	R3rVertexInputUPtr player_weapon_vi_{};
 
-	// [mod] strato HD (interfaccia e armi alla risoluzione dello schermo)
+	// [mod] HD layer (interface and weapons at screen resolution)
 	struct ModHdTexture
 	{
 		R3rR2TextureUPtr texture{};
@@ -685,7 +685,7 @@ private:
 	static constexpr int mod_decal_max = 8192;
 	void draw_mod_floor_decals(R3rCmdBufferUPtr& command_buffer);
 
-	// [mod] modelli 3D della mappa
+	// [mod] 3D models of the map
 	R3rBufferUPtr mod_mesh_ib_{};
 	R3rBufferUPtr mod_mesh_vb_{};
 	R3rVertexInputUPtr mod_mesh_vi_{};
@@ -731,7 +731,7 @@ private:
 	R3rShaderVar* extra_lighting_uniform_{};
 	R3rShaderVar* view_direction_uniform_{};
 	R3rShaderVar* view_position_uniform_{};
-	R3rShaderVar* mod_fx_uniforms_[19]{}; // [mod] luci dinamiche ed effetti
+	R3rShaderVar* mod_fx_uniforms_[19]{}; // [mod] dynamic lights and effects
 
 	static cgm::Mat4D make_gl_ortho_matrix(int width, int height);
 	static cgm::Mat4D make_vk_ortho_matrix(int width, int height);
@@ -1618,7 +1618,7 @@ try {
 		build_view_matrix();
 	}
 
-	// [mod] muri animati (oblo' con le stelle): si ricaricano solo le pagine cambiate
+	// [mod] animated walls (portholes with stars): only the changed pages are reloaded
 	if (vid_is_hud && player != nullptr)
 	{
 		for (const auto page : bstone_mod::animated_wall_pages())
@@ -2952,7 +2952,7 @@ try {
 	initialize_view_direction_uniform();
 	initialize_view_position_uniform();
 
-	// [mod] luci dinamiche colorate, foschia, grana, vignettatura
+	// [mod] coloured dynamic lights, haze, grain, vignette
 	static const char* const mod_fx_names[19] = {"u_l0","u_l1","u_l2","u_l3","u_l4","u_l5","u_l6","u_l7","u_c0","u_c1","u_c2","u_c3","u_c4","u_c5","u_c6","u_c7","u_fx","u_screen","u_fog_color"};
 
 	for (auto i = 0; i < 19; ++i)
@@ -4209,7 +4209,7 @@ void HwVideo::calculate_dimensions() noexcept
 
 	if (bstone_mod::fullview_wanted())
 	{
-		// [mod] la scena 3D occupa tutto lo schermo
+		// [mod] the 3D scene fills the whole screen
 		vid_layout_.screen_viewport_top_height = 0;
 		vid_layout_.screen_viewport_bottom_height = 0;
 		vid_layout_.screen_viewport_height = vid_layout_.screen_height;
@@ -4272,7 +4272,7 @@ void HwVideo::calculate_camera_parameters() noexcept
 
 	if (bstone_mod::fullview_wanted())
 	{
-		// [mod] stessa apertura orizzontale, piu' scena in verticale
+		// [mod] same horizontal opening, more scene vertically
 		const auto k = static_cast<double>(vga_ref_height) / static_cast<double>(ref_3d_view_height);
 		half_vfov_rad = std::atan(std::tan(half_vfov_rad) * k);
 	}
@@ -4361,6 +4361,21 @@ void HwVideo::build_projection_matrix() noexcept
 			break;
 #endif // NDEBUG
 		default: BSTONE_THROW_STATIC_SOURCE("Unknown 3D renderer type.");
+	}
+
+	// [mod] recoil: the whole scene drops slightly, as if the weapon lifted the view
+	const auto kick = bstone_mod::view_kick();
+
+	if (kick != 0.0)
+	{
+		// the vertical axis of the screen is opposite in OpenGL and Vulkan
+		const auto down = renderer_->get_type() == R3rType::vulkan ? 2.0 : -2.0;
+		r3_matrix_projection_ = cgm::Mat4D{
+			1, 0, 0, 0,
+			0, 1, 0, 0,
+			0, 0, 1, 0,
+			0, down * kick, 0, 1,
+		} * r3_matrix_projection_;
 	}
 }
 
@@ -4716,7 +4731,7 @@ void HwVideo::destroy_mod_mesh() noexcept
 	mod_mesh_serial_ = -1;
 }
 
-// [mod] modelli 3D della mappa (navetta, pareti alte, portellone): stessa luce e stessa nebbia di muri e pavimenti
+// [mod] 3D models of the map (shuttle, tall walls, gate): same light and fog as walls and floors
 void HwVideo::draw_mod_mesh(R3rCmdBufferUPtr& command_buffer)
 {
 	const auto& mesh = bstone_mod::level_mesh();
@@ -4878,6 +4893,11 @@ R3rR2Texture* HwVideo::get_mod_hd_texture(int id, float& u_max, float& v_max)
 
 	auto& item = mod_hd_textures_[static_cast<std::size_t>(id)];
 
+	if (!item.is_tried && bstone_mod::hd_texture_pending(id))
+	{
+		return nullptr;
+	}
+
 	if (!item.is_tried)
 	{
 		item.is_tried = true;
@@ -4885,14 +4905,18 @@ R3rR2Texture* HwVideo::get_mod_hd_texture(int id, float& u_max, float& v_max)
 		try
 		{
 			const auto path = bstone_mod::hd_texture_path(id);
-			auto* file = bstone_mod::open_file(path, "rb");
+			auto made_width = 0;
+			auto made_height = 0;
+			auto made = std::vector<std::uint8_t>{};
+			const auto is_made = bstone_mod::hd_make_texture(id, made_width, made_height, made);
+			auto* file = is_made ? nullptr : bstone_mod::open_file(path, "rb");
 
-			if (file != nullptr)
+			if (file != nullptr || is_made)
 			{
 				auto bytes = std::vector<unsigned char>{};
 				unsigned char chunk[65536];
 
-				for (;;)
+				while (file != nullptr)
 				{
 					const auto n = std::fread(chunk, 1, sizeof(chunk), file);
 
@@ -4904,13 +4928,32 @@ R3rR2Texture* HwVideo::get_mod_hd_texture(int id, float& u_max, float& v_max)
 					bytes.insert(bytes.end(), chunk, chunk + n);
 				}
 
-				std::fclose(file);
+				if (file != nullptr)
+				{
+					std::fclose(file);
+				}
 
 				auto decoder = make_image_decoder(ImageDecoderType::png);
 				auto width = 0;
 				auto height = 0;
 				auto pixels = Rgba8Buffer{};
-				decoder->decode(bytes.data(), static_cast<int>(bytes.size()), width, height, pixels);
+
+				if (is_made)
+				{
+					width = made_width;
+					height = made_height;
+					pixels.resize(static_cast<std::size_t>(width * height));
+
+					for (auto i = 0; i < width * height; ++i)
+					{
+						const auto* c = &made[static_cast<std::size_t>(i * 4)];
+						pixels[static_cast<std::size_t>(i)] = Rgba8{c[0], c[1], c[2], c[3]};
+					}
+				}
+				else
+				{
+					decoder->decode(bytes.data(), static_cast<int>(bytes.size()), width, height, pixels);
+				}
 
 				auto pot = [](int v) { auto p = 1; while (p < v) { p *= 2; } return p; };
 				const auto pw = pot(width);
@@ -4954,7 +4997,7 @@ R3rR2Texture* HwVideo::get_mod_hd_texture(int id, float& u_max, float& v_max)
 	return item.texture.get();
 }
 
-// [mod] texture sul pavimento di singole caselle, appena sopra il pavimento
+// [mod] textures on the floor of single tiles, just above the floor
 void HwVideo::draw_mod_floor_decals(R3rCmdBufferUPtr& command_buffer)
 {
 	const auto& decals = bstone_mod::floor_decals();
@@ -4980,7 +5023,7 @@ void HwVideo::draw_mod_floor_decals(R3rCmdBufferUPtr& command_buffer)
 
 		if (d.is_ceiling)
 		{
-			// soffitto di una sola casella (stanze al coperto nei livelli all'aperto e viceversa)
+			// ceiling of a single tile (indoor rooms in outdoor levels and the other way round)
 			constexpr auto zc = 0.996F;
 			v[0].xyz = VertexPosition{x0, y0, zc};
 			v[0].uv = VertexTextureCoordinates{0.0F, 1.0F};
@@ -4994,7 +5037,7 @@ void HwVideo::draw_mod_floor_decals(R3rCmdBufferUPtr& command_buffer)
 		}
 
 		const auto z = d.is_overlay ? 0.008F : 0.004F;
-		// stesso ordine del pavimento: (x,y) (x,y+1) (x+1,y+1) (x+1,y); v dell'immagine lungo y
+		// same order as the floor: (x,y) (x,y+1) (x+1,y+1) (x+1,y); image v along y
 		v[0].xyz = VertexPosition{x0, y0, z};
 		v[0].uv = VertexTextureCoordinates{0.0F, 1.0F};
 		v[1].xyz = VertexPosition{x0, y0 + 1.0F, z};
@@ -5030,7 +5073,7 @@ void HwVideo::draw_mod_floor_decals(R3rCmdBufferUPtr& command_buffer)
 
 	for (auto i = 0; i < count;)
 	{
-		// caselle consecutive con la stessa texture: un solo comando
+		// consecutive tiles with the same texture: one command
 		auto last = i + 1;
 
 		while (last < count && textures[static_cast<std::size_t>(last)] == textures[static_cast<std::size_t>(i)])
@@ -5093,7 +5136,7 @@ void HwVideo::draw_mod_hd(R3rCmdBufferUPtr& command_buffer)
 		auto v_max = 1.0F;
 		textures[static_cast<std::size_t>(i)] = get_mod_hd_texture(q.tex, u_max, v_max);
 		const auto color = VertexColor{q.r, q.g, q.b, q.a};
-		// y del quad: dall'alto in pixel -> dal basso per la proiezione ortogonale
+		// quad y: from top in pixels -> from bottom for the orthogonal projection
 		const auto y0 = screen_h - q.y1;
 		const auto y1 = screen_h - q.y0;
 		auto* v = &vertices[static_cast<std::size_t>(4 * i)];
@@ -5113,7 +5156,7 @@ void HwVideo::draw_mod_hd(R3rCmdBufferUPtr& command_buffer)
 			continue;
 		}
 
-		// nel renderer v = 0 e' l'ultima riga dell'immagine: v_texture = 1 - v_immagine
+		// in the renderer v = 0 is the last image row: v_texture = 1 - v_image
 		v[0].xyz = VertexPosition{q.x0, y0, 0.0F}; v[0].rgba8 = color; v[0].uv = VertexTextureCoordinates{q.u0 * u_max, 1.0F - q.v1 * v_max};
 		v[1].xyz = VertexPosition{q.x1, y0, 0.0F}; v[1].rgba8 = color; v[1].uv = VertexTextureCoordinates{q.u1 * u_max, 1.0F - q.v1 * v_max};
 		v[2].xyz = VertexPosition{q.x1, y1, 0.0F}; v[2].rgba8 = color; v[2].uv = VertexTextureCoordinates{q.u1 * u_max, 1.0F - q.v0 * v_max};
@@ -5796,7 +5839,7 @@ try {
 		}
 	}
 
-	// [mod] strato HD sopra la scena e sopra lo strato 320x200
+	// [mod] HD layer above the scene and above the 320x200 layer
 	if ((vid_is_hud && bstone_mod::fullview_wanted() && bstone_mod::hd_overlay_frame()) || bstone_mod::flight_hands().active || bstone_mod::menu_view().active)
 	{
 		draw_mod_hd(command_buffer);
@@ -5896,7 +5939,7 @@ try {
 
 	const auto wall_map_end_it = xy_wall_map_.cend();
 
-	// [mod] nelle sale con modelli 3D si vede oltre l'altezza di un muro: si disegnano tutte le pareti del piano
+	// [mod] in halls with 3D models you see above wall height: all walls of the floor are drawn
 	const auto has_mesh = !bstone_mod::level_mesh().groups.empty();
 	auto mod_walls = std::vector<int>{};
 
@@ -5936,7 +5979,7 @@ try {
 
 			if (has_mesh && bstone_mod::wall_side_hidden(wall_map_it->second.x, wall_map_it->second.y, side_index))
 			{
-				continue; // al suo posto c'e' il modello
+				continue; // the model takes its place
 			}
 
 			auto& draw_item = draw_items[draw_side_index++];
@@ -6481,7 +6524,7 @@ try {
 	{
 		actor.bs_sprite_id = new_bs_sprite_id;
 
-		// [mod] attori comparsi a livello avviato (rinforzi): carica la texture al volo
+		// [mod] actors spawned after the level start (reinforcements): load the texture on the fly
 		if (new_bs_sprite_id > 0)
 		{
 			cache_sprite(new_bs_sprite_id);
@@ -6628,7 +6671,7 @@ try {
 	{
 		if (hw_static.bs_sprite_id != bs_static.shapenum && bs_static.shapenum > 0)
 		{
-			cache_sprite(bs_static.shapenum); // [mod] oggetti lasciati dai rinforzi
+			cache_sprite(bs_static.shapenum); // [mod] items dropped by reinforcements
 		}
 
 		hw_static.bs_sprite_id = bs_static.shapenum;
@@ -7020,7 +7063,7 @@ try {
 	// Set shading mode.
 	//
 	{
-		// [mod] 2 = ombreggiatura originale + effetti moderni, 3 = solo effetti
+		// [mod] 2 = original shading + modern effects, 3 = effects only
 		const auto use_mod_fx = bstone_mod::render_fx_enabled();
 		shading_mode_ = use_mod_fx ? (is_shading ? 2 : 3) : static_cast<int>(is_shading);
 
@@ -7109,13 +7152,13 @@ try {
 		}
 	}
 
-	// [mod] tappeti e altre texture di singole caselle del pavimento
+	// [mod] carpets and other textures of single floor tiles
 	draw_mod_floor_decals(command_buffer);
 	draw_mod_mesh(command_buffer);
 
 	// Draw ceiling.
 	//
-	if (!bstone_mod::level_mesh().hides_ceiling) // [mod] sale alte
+	if (!bstone_mod::level_mesh().hides_ceiling) // [mod] tall halls
 	{
 		auto r2_texture = (!gp_is_ceiling_solid()
 			?
@@ -8765,7 +8808,7 @@ try {
 	const auto sprite_number = bs_static.shapenum;
 
 	if (false) {}
-	else if (sprite_number == 916 || sprite_number == 917) // [mod] sirena spenta/accesa
+	else if (sprite_number == 916 || sprite_number == 917) // [mod] siren off/on
 	{
 		cache_sprite(916);
 		cache_sprite(917);
@@ -8802,7 +8845,7 @@ try {
 
 void HwVideo::precache_statics()
 try {
-	for (auto i = 916; i <= 926; ++i) // [mod] sirene, impatti dei proiettili, telecamere
+	for (auto i = 916; i <= 926; ++i) // [mod] sirens, bullet impacts, cameras
 	{
 		cache_sprite(i);
 	}

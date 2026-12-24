@@ -1,7 +1,7 @@
-"""Ritaglia i fotogrammi di fpw.py e li mette in mod/bstone_mod/hd/<arma>/ con frames.txt (pixel 1080p).
+"""Crops the frames of fpw.py and puts them in mod/bstone_mod/hd/<weapon>/ with frames.txt (1080p pixels).
 
-Uso: python3 tools/blender/pack_weapons.py [cartella dei render, default /tmp/fpw] [arma ...]
-Si tengono 6 bit per colore: i PNG pesano meno della meta' e a occhio non cambia nulla.
+Usage: python3 tools/blender/pack_weapons.py [render folder, default /tmp/fpw] [weapon ...]
+6 bits per colour are kept: the PNGs weigh less than half and nothing changes to the eye.
 """
 import os
 import sys
@@ -36,4 +36,4 @@ for w in want:
         lines.append(f'{n} {x0 * k:.1f} {y0 * k:.1f} {(x1 - x0) * k:.1f} {(y1 - y0) * k:.1f}')
     with open(os.path.join(out, 'frames.txt'), 'w') as f:
         f.write('\n'.join(lines) + '\n')
-    print(f'{w}: {len(lines)} fotogrammi, {size // 1024} KB')
+    print(f'{w}: {len(lines)} frames, {size // 1024} KB')

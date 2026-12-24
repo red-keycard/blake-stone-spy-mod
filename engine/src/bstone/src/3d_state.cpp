@@ -534,7 +534,7 @@ void SelectDodgeDir(
 	dirtype dirtry[5]{};
 	dirtype turnaround, tdir;
 
-	// [mod] soldati dell'allarme: strada piu' breve, porte comprese
+	// [mod] alarm soldiers: shortest way, doors included
 	{
 		auto squad_dir = 0;
 
@@ -678,7 +678,7 @@ void SelectChaseDir(
 	dirtype d[3]{};
 	dirtype tdir, olddir, turnaround;
 
-	// [mod] soldati dell'allarme: strada piu' breve, porte comprese
+	// [mod] alarm soldiers: shortest way, doors included
 	{
 		auto squad_dir = 0;
 
@@ -1009,7 +1009,7 @@ objtype* CheckAndReserve()
 	}
 }
 
-// [mod] stealth: direzione verso una casella (come SelectChaseDir, ma verso un punto qualsiasi)
+// [mod] stealth: direction towards a tile (like SelectChaseDir, but to any point)
 void mod_select_dir_toward(
 	objtype* ob,
 	int target_tx,
@@ -1081,7 +1081,7 @@ void mod_select_dir_toward(
 void KillActor(
 	objtype* ob)
 {
-	bstone_mod::on_actor_killed(ob); // [mod] il corpo puo' essere trovato dalle guardie
+	bstone_mod::on_actor_killed(ob); // [mod] the body can be found by the guards
 	std::int16_t tilex, tiley;
 	bool KeepSolid = false;
 	bool givepoints = true;
@@ -1180,7 +1180,7 @@ void KillActor(
 		clas = goldsternobj;
 
 		{
-			auto gold_key_missing = gamestate.numkeys[4] == 0; // [mod] salvataggi con l'indicatore rimasto dalla missione precedente
+			auto gold_key_missing = gamestate.numkeys[4] == 0; // [mod] saves with the indicator left over from the previous mission
 
 			for (auto sp = statobjlist.data(); gold_key_missing && sp != laststatobj; ++sp)
 			{
@@ -1543,9 +1543,9 @@ void DamageActor(
 		return;
 	}
 
-	bstone_mod::on_actor_hit(ob, damage); // [mod] sangue / scintille
+	bstone_mod::on_actor_hit(ob, damage); // [mod] blood / sparks
 
-	if (bstone_mod::damage_mod_actor(ob, damage)) // [mod] creature della mod
+	if (bstone_mod::damage_mod_actor(ob, damage)) // [mod] creatures of the mod
 	{
 		return;
 	}
@@ -2308,7 +2308,7 @@ bool SightPlayer(
 
 		if (bstone_mod::stealth_guard(ob))
 		{
-			// [mod] stealth: il sospetto cresce mentre la guardia ti vede o ti sente; l'allarme scatta al massimo
+			// [mod] stealth: suspicion grows while the guard sees or hears you; the alarm starts at the maximum
 			if (!madenoise && !bstone_mod::stealth_update(ob))
 			{
 				return false;

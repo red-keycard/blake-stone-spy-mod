@@ -1,11 +1,11 @@
-"""Armi del gioco ridisegnate in 3D (stile della pistola silenziata).
+"""Game weapons redrawn in 3D (style of the silenced pistol).
 
   sfp_0..4    Slow Fire Protector      (wp_pistol)
   rifle_0..4  Rapid Assault Weapon     (wp_burst_rifle)
   ion_0..4    Dual Neutron Disruptor   (wp_ion_cannon)
-  pdu_0..4    Plasma Discharge Unit    (wp_grenade, il "bazooka")
+  pdu_0..4    Plasma Discharge Unit    (wp_grenade, the "bazooka")
 
-Fotogrammi: 0 pronto, 1 carica, 2 sparo (lampo + rinculo), 3 ritorno, 4 quasi a riposo.
+Frames: 0 ready, 1 charging, 2 shot (flash + recoil), 3 return, 4 almost at rest.
 """
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import paths  # noqa: E401,E402
 import math
@@ -40,7 +40,7 @@ def sphere(r):
 
 
 def right_hand(s, grip_pos, tilt=-0.25):
-    """Mano destra guantata sull'impugnatura e polso verso il basso a destra."""
+    """Gloved right hand on the grip and wrist towards the bottom right."""
     R = rot_x(tilt)
     gx, gy, gz = grip_pos
     s.append(Shape(box((2.0, 3.2, 2.3), 1.1), GLOVE, 0.12, 8, pos=(gx + 0.5, gy - 0.4, gz - 0.5), rot=R))
@@ -50,7 +50,7 @@ def right_hand(s, grip_pos, tilt=-0.25):
 
 
 def left_hand(s, pos, wrist_dir=(-3.0, -9.0, -6.0)):
-    """Mano sinistra sotto l'arma, sul calcio anteriore."""
+    """Left hand under the weapon, on the fore-end."""
     x, y, z = pos
     s.append(Shape(box((2.0, 1.6, 2.6), 1.0), GLOVE_D, 0.12, 8, pos=(x, y, z)))
     for i in range(4):
@@ -68,7 +68,7 @@ def flash_shapes(s, points, size, color=WHITE_HOT, glow=YELLOW):
 
 
 # -----------------------------------------------------------------------------
-# Slow Fire Protector: pistola pesante a energia
+# Slow Fire Protector: heavy energy pistol
 # -----------------------------------------------------------------------------
 def sfp_scene(fire):
     s = []
@@ -78,7 +78,7 @@ def sfp_scene(fire):
     s.append(Shape(cyl(0.6, 19.0, 19.7), (20, 20, 24), 0.2, pos=(0, -0.2, 0)))
     for z in (10.5, 12.0, 13.5):
         s.append(Shape(cyl(1.95, z, z + 0.4), METAL, 0.5, 30, pos=(0, -0.1, 0)))
-    s.append(Shape(cyl(0.9, 2.0, 6.0), CYAN, emissive=True, pos=(0, -1.6, 0)))      # cella di energia
+    s.append(Shape(cyl(0.9, 2.0, 6.0), CYAN, emissive=True, pos=(0, -1.6, 0)))      # energy cell
     s.append(Shape(box((0.25, 0.4, 0.3), 0.05), METAL, pos=(0, 2.0, 15.5)))
     for side in (-1, 1):
         s.append(Shape(box((0.3, 0.4, 0.3), 0.05), METAL, pos=(side * 0.7, 2.0, 0.8)))
@@ -92,11 +92,11 @@ def sfp_scene(fire):
 
 
 # -----------------------------------------------------------------------------
-# Rapid Assault Weapon: fucile d'assalto a raffica
+# Rapid Assault Weapon: automatic assault rifle
 # -----------------------------------------------------------------------------
 def rifle_scene(fire):
     s = []
-    # castello e copricanna ventilato
+    # receiver and vented barrel shroud
     s.append(Shape(box((1.7, 1.9, 7.5), 0.4), TEAL_D, 0.5, 30, pos=(0, 0, 4.5)))
     s.append(Shape(box((1.75, 0.35, 7.0), 0.1), ORANGE, 0.5, 30, pos=(0, -0.6, 4.5)))
     s.append(Shape(box((1.45, 1.5, 6.5), 0.4), METAL, 0.55, 30, pos=(0, 0.1, 17.0)))
@@ -104,17 +104,17 @@ def rifle_scene(fire):
         for side in (-1, 1):
             s.append(Shape(box((0.4, 0.5, 0.45), 0.05), METAL, pos=(side * 1.45, 0.3, 12.5 + k * 1.8), subtract=True))
     s.append(Shape(cyl(0.55, 23.0, 30.0), STEEL, 0.7, 50, pos=(0, 0.2, 0)))
-    s.append(Shape(cyl(0.95, 28.5, 31.0), METAL_L, 0.6, 40, pos=(0, 0.2, 0)))           # spegnifiamma
-    # binario e mirino olografico
+    s.append(Shape(cyl(0.95, 28.5, 31.0), METAL_L, 0.6, 40, pos=(0, 0.2, 0)))           # flash hider
+    # rail and holographic sight
     s.append(Shape(box((0.7, 0.25, 9.0), 0.05), METAL, 0.4, pos=(0, 2.1, 6.0)))
     s.append(Shape(box((1.25, 1.3, 1.1), 0.25), POLY, 0.3, pos=(0, 3.3, 3.5)))
     s.append(Shape(box((0.85, 0.85, 0.15), 0.05), (70, 120, 150), 0.9, 80, pos=(0, 3.45, 2.4)))
     s.append(Shape(sphere(0.17), (255, 50, 40), emissive=True, pos=(0, 3.45, 2.3)))
     s.append(Shape(box((0.3, 0.6, 0.3), 0.05), METAL, pos=(0, 2.6, 21.0)))
-    # caricatore e impugnatura
+    # magazine and grip
     s.append(Shape(box((1.0, 3.6, 1.7), 0.3), POLY, 0.2, pos=(0, -4.2, 8.0), rot=rot_x(0.2)))
     s.append(Shape(box((1.1, 3.8, 2.0), 0.5), POLY, 0.15, pos=(0, -4.4, 0.5), rot=rot_x(-0.3)))
-    # calcio verso la spalla (esce in basso)
+    # stock towards the shoulder (leaves at the bottom)
     s.append(Shape(box((1.4, 1.6, 5.0), 0.4), TEAL_D, 0.4, pos=(0, -0.8, -5.0)))
     right_hand(s, (0, -4.6, 0.6), -0.3)
     left_hand(s, (0.0, -2.4, 15.0))
@@ -124,7 +124,7 @@ def rifle_scene(fire):
 
 
 # -----------------------------------------------------------------------------
-# Dual Neutron Disruptor: due canne a energia con bobine luminose
+# Dual Neutron Disruptor: two energy barrels with glowing coils
 # -----------------------------------------------------------------------------
 def ion_scene(fire):
     s = []
@@ -149,19 +149,19 @@ def ion_scene(fire):
 
 
 # -----------------------------------------------------------------------------
-# Plasma Discharge Unit: lanciarazzi al plasma ("bazooka")
+# Plasma Discharge Unit: plasma launcher ("bazooka")
 # -----------------------------------------------------------------------------
 def pdu_scene(fire):
     s = []
     s.append(Shape(cyl(3.0, -6.0, 26.0), TEAL_D, 0.5, 30, pos=(0, 1.2, 0)))
-    s.append(Shape(cyl(2.3, -6.5, 26.5), (14, 14, 18), 0.2, pos=(0, 1.2, 0)))           # interno del tubo
-    s.append(Shape(cyl(3.4, 23.0, 26.5), METAL_L, 0.6, 40, pos=(0, 1.2, 0)))            # bocca rinforzata
-    s.append(Shape(cyl(3.4, -6.5, -3.5), METAL_L, 0.6, 40, pos=(0, 1.2, 0)))            # anello posteriore
+    s.append(Shape(cyl(2.3, -6.5, 26.5), (14, 14, 18), 0.2, pos=(0, 1.2, 0)))           # inside of the tube
+    s.append(Shape(cyl(3.4, 23.0, 26.5), METAL_L, 0.6, 40, pos=(0, 1.2, 0)))            # reinforced muzzle
+    s.append(Shape(cyl(3.4, -6.5, -3.5), METAL_L, 0.6, 40, pos=(0, 1.2, 0)))            # rear ring
     for z in (4.0, 12.0):
         s.append(Shape(cyl(3.15, z, z + 1.2), RED, 0.4, 20, pos=(0, 1.2, 0)))
-    s.append(Shape(cyl(2.25, -6.6, -6.3), (40, 20, 18), 0.2, pos=(0, 1.2, 0)))  # fondo del tubo
-    s.append(Shape(cyl(1.0, -6.7, -6.4), (200, 70, 40), emissive=True, pos=(0, 1.2, 0)))  # spia del plasma
-    # ottica laterale e impugnature
+    s.append(Shape(cyl(2.25, -6.6, -6.3), (40, 20, 18), 0.2, pos=(0, 1.2, 0)))  # bottom of the tube
+    s.append(Shape(cyl(1.0, -6.7, -6.4), (200, 70, 40), emissive=True, pos=(0, 1.2, 0)))  # plasma light
+    # side optics and grips
     s.append(Shape(box((0.9, 1.0, 3.0), 0.3), POLY, 0.3, pos=(-3.8, 3.4, 4.0)))
     s.append(Shape(cyl(0.55, 1.0, 1.2), (70, 120, 150), 0.9, 80, pos=(-3.8, 3.4, 0)))
     s.append(Shape(box((1.1, 3.6, 2.0), 0.5), POLY, 0.15, pos=(0, -4.2, 3.0), rot=rot_x(-0.3)))
@@ -170,7 +170,7 @@ def pdu_scene(fire):
     left_hand(s, (0.0, -3.4, 13.5))
     if fire:
         flash_shapes(s, [(0, 1.2, 27.5)], 2.2 * fire, (255, 240, 200), (255, 120, 40))
-        s.append(Shape(sphere(2.4 * fire), (255, 160, 90), emissive=True, pos=(0, 1.2, -7.5)))   # vampata dietro
+        s.append(Shape(sphere(2.4 * fire), (255, 160, 90), emissive=True, pos=(0, 1.2, -7.5)))   # back blast
     return s
 
 
@@ -200,7 +200,7 @@ if not os.environ.get('SHOP_GUNS'):
 
 
 # -----------------------------------------------------------------------------
-# Armi del negozio: fucile a impulsi e fucile a rotaia
+# Shop weapons: pulse shotgun and rail gun
 # -----------------------------------------------------------------------------
 def shotgun_scene(fire, pump=0.0):
     s = []
@@ -211,7 +211,7 @@ def shotgun_scene(fire, pump=0.0):
         s.append(Shape(cyl(0.6, 24.5, 25.3), (16, 16, 20), 0.2, pos=(side * 1.1, 0.4, 0)))
         for z in (12.0, 16.0, 20.0):
             s.append(Shape(box((0.25, 0.35, 0.9), 0.05), (255, 140, 40), emissive=True, pos=(side * 2.05, 0.4, z)))
-    s.append(Shape(box((2.0, 1.4, 3.5), 0.5), POLY, 0.2, pos=(0, -1.6, 14.0 - pump)))      # pompa
+    s.append(Shape(box((2.0, 1.4, 3.5), 0.5), POLY, 0.2, pos=(0, -1.6, 14.0 - pump)))      # pump
     s.append(Shape(box((0.25, 0.4, 0.3), 0.05), METAL, pos=(0, 1.6, 23.0)))
     s.append(Shape(box((1.2, 3.8, 2.0), 0.5), POLY, 0.15, pos=(0, -4.4, 0.5), rot=rot_x(-0.3)))
     right_hand(s, (0, -4.6, 0.6), -0.3)
@@ -230,7 +230,7 @@ def rail_scene(fire, charge=0.0):
     s.append(Shape(cyl(0.45, 8.0, 30.0), glow, emissive=True, pos=(0, 0.5, 0)))
     for z in (10.0, 15.0, 20.0, 25.0):
         s.append(Shape(box((1.7, 0.3, 0.3), 0.05), METAL_L, 0.5, pos=(0, 0.5, z)))
-    s.append(Shape(cyl(0.9, 1.5, 6.0), POLY, 0.3, pos=(0, 3.2, 0)))                         # cannocchiale
+    s.append(Shape(cyl(0.9, 1.5, 6.0), POLY, 0.3, pos=(0, 3.2, 0)))                         # scope
     s.append(Shape(cyl(0.6, 1.4, 1.6), (70, 120, 150), 0.9, 80, pos=(0, 3.2, 0)))
     s.append(Shape(box((1.1, 3.8, 2.0), 0.5), POLY, 0.15, pos=(0, -4.4, 0.5), rot=rot_x(-0.3)))
     right_hand(s, (0, -4.6, 0.6), -0.3)

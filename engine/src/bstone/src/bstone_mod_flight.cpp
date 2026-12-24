@@ -1,11 +1,11 @@
 /*
-Mod per BStone: minigioco di volo tra le missioni.
+BStone mod: flight minigame between missions.
 
-Dalla navetta nell'hangar dello STAR Institute si vola verso la Floating
-Fortress. I caccia di Goldfire arrivano da dietro e attaccano: il mouse (o le
-frecce) muove il mirino e la navetta, il tasto di fuoco spara raffiche di
-proiettili. Le mani di Stone, disegnate sulla cloche in basso, seguono il mirino.
-Gli scudi della navetta sono la salute del giocatore.
+From the shuttle in the STAR Institute hangar you fly to the Floating
+Fortress. Goldfire's fighters come from behind and attack: the mouse (or the
+arrows) moves the sight and the shuttle, the fire key shoots bursts of
+bullets. Stone's hands, drawn on the yoke below, follow the sight.
+The shuttle shields are the player's health.
 */
 
 #include "bstone_mod_file.h"
@@ -43,7 +43,7 @@ namespace {
 
 constexpr int sw = 320;
 constexpr int sh = 200;
-constexpr int view_bottom = 150;   // sotto c'e' il cruscotto
+constexpr int view_bottom = 150;   // the dashboard is below
 constexpr double focal = 150.0;
 constexpr double horizon_x = 160.0;
 constexpr double horizon_y = 78.0;
@@ -110,8 +110,8 @@ double frand()
 	return static_cast<double>(US_RndT()) / 255.0;
 }
 
-// Registro di debug (BSTONE_MOD_DEBUG): righe "[mod] volo: ..." nel file di debug
-// del mod e in game.log, con difficolta' e navette di ogni ondata.
+// Debug log (BSTONE_MOD_DEBUG): lines "[mod] flight: ..." in the debug file
+// of the mod and in game.log, with difficulty and ships of every wave.
 void flight_debug(const std::string& text)
 {
 	if (SDL_getenv("BSTONE_MOD_DEBUG") == nullptr)
@@ -119,16 +119,16 @@ void flight_debug(const std::string& text)
 		return;
 	}
 
-	std::fprintf(stderr, "[mod] volo: %s\n", text.c_str());
+	std::fprintf(stderr, "[mod] flight: %s\n", text.c_str());
 	std::fflush(stderr);
 }
 
-// Un tema per ogni passaggio tra le missioni
+// One theme for each trip between missions
 struct FlightTheme
 {
-	const char* background;     // gfx/<nome>.bsm, scorre in orizzontale
-	const char* start_object;   // oggetto che si allontana all'inizio (vuoto = nessuno)
-	const char* destination;    // oggetto d'arrivo che si avvicina
+	const char* background;     // gfx/<name>.bsm, scrolls horizontally
+	const char* start_object;   // object moving away at the start (empty = none)
+	const char* destination;    // arrival object coming closer
 	const char* intro1;
 	const char* intro2;
 	const char* enemies1;
@@ -137,8 +137,8 @@ struct FlightTheme
 	const char* arrival1;
 	const char* arrival2;
 	const char* done;
-	int streak_r, streak_g, streak_b;   // colore delle scie (stelle / luci del tunnel)
-	bool start_below;           // l'oggetto iniziale e' sotto (pianeta) o davanti che rimpicciolisce
+	int streak_r, streak_g, streak_b;   // colour of the streaks (stars / tunnel lights)
+	bool start_below;           // the starting object is below (planet) or ahead and shrinking
 };
 
 const FlightTheme flight_themes[] = {
@@ -146,11 +146,11 @@ const FlightTheme flight_themes[] = {
 	{"fl_space", "fl_planet", "fl_fortress", "LIFT-OFF FROM STAR INSTITUTE", "COURSE: FLOATING FORTRESS",
 		"GOLDFIRE FIGHTERS ON YOUR TAIL!", "MORE FIGHTERS INCOMING!", "WARNING: HEAVY GUNSHIP!",
 		"FLOATING FORTRESS IN SIGHT", "DOCKING SEQUENCE ENGAGED", "DOCKING COMPLETE", 255, 255, 255, true},
-	// 1: Floating Fortress -> Underground Network (capsula di discesa)
+	// 1: Floating Fortress -> Underground Network (descent capsule)
 	{"fl_sky", "fl_fortress", "fl_shaft", "DROP POD RELEASED", "TARGET: UNDERGROUND NETWORK",
 		"SECURITY DRONES ON INTERCEPT!", "MORE DRONES INCOMING!", "WARNING: ARMORED INTERCEPTOR!",
 		"ENTRY SHAFT IN SIGHT", "BRACE FOR IMPACT", "TOUCHDOWN", 200, 220, 255, false},
-	// 2: Underground Network -> STAR Port (treno a levitazione nel tunnel)
+	// 2: Underground Network -> STAR Port (maglev train in the tunnel)
 	{"fl_tunnel", "", "fl_station", "MAGLEV TRAIN HIJACKED", "DESTINATION: STAR PORT",
 		"PURSUIT BIKES BEHIND US!", "MORE BIKES ON THE TRACK!", "WARNING: ARMORED RAIL CAR!",
 		"STAR PORT TERMINAL AHEAD", "EMERGENCY BRAKING", "ARRIVED AT STAR PORT", 255, 190, 80, false},
@@ -164,19 +164,19 @@ const FlightTheme flight_themes[] = {
 		"SATELLITE IN SIGHT", "DOCKING SEQUENCE ENGAGED", "DOCKING COMPLETE", 255, 255, 255, false},
 };
 
-// Difficolta' del minigioco, legata a gamestate.difficulty: quante navette per
-// ondata e quanti colpi servono per abbatterle.
+// Minigame difficulty, tied to gamestate.difficulty: how many ships per
+// wave and how many hits to bring them down.
 struct FlightDifficulty
 {
-	int wave1;      // navette della prima ondata
-	int wave2;      // navette della seconda ondata
-	int wave3;      // navette della terza ondata (piu' l'incrociatore)
-	int hp;         // colpi per abbattere un caccia
-	int heavy_hp;   // colpi per abbattere l'incrociatore
+	int wave1;      // ships of the first wave
+	int wave2;      // ships of the second wave
+	int wave3;      // ships of the third wave (plus the cruiser)
+	int hp;         // hits to bring down a fighter
+	int heavy_hp;   // hits to bring down the cruiser
 	const char* name;
 };
 
-// gd_baby, gd_easy, gd_medium, gd_hard (indice = gamestate.difficulty)
+// gd_baby, gd_easy, gd_medium, gd_hard (index = gamestate.difficulty)
 const FlightDifficulty flight_difficulties[] = {
 	{2, 2, 2, 1, 6, "baby"},
 	{3, 3, 3, 2, 8, "easy"},
@@ -215,19 +215,19 @@ struct Bolt
 	bool heavy = false;
 };
 
-// Colpo della navetta: parte da un lato della cabina e viaggia verso il mirino.
+// Shuttle shot: starts from one side of the cockpit and travels to the sight.
 struct Shot
 {
-	double x0 = 0.0;      // partenza (schermo)
+	double x0 = 0.0;      // start (screen)
 	double y0 = 0.0;
-	double tx = 0.0;      // mira al momento dello sparo
+	double tx = 0.0;      // aim at the time of the shot
 	double ty = 0.0;
-	double t = 0.0;       // tempo di volo
+	double t = 0.0;       // flight time
 	double travel = 0.1;
-	int hit = -1;         // indice del nemico inquadrato (-1 = colpo a vuoto)
+	int hit = -1;         // index of the enemy in the sight (-1 = miss)
 };
 
-// Lampo arancione dell'impatto.
+// Orange flash of the impact.
 struct Flash
 {
 	double x = 0.0;
@@ -266,7 +266,7 @@ private:
 	std::vector<std::uint8_t> fb_ = std::vector<std::uint8_t>(sw * sh, 0);
 	Img space_;
 	Img cockpit_;
-	Img yoke_;      // cloche con le mani di Stone
+	Img yoke_;      // yoke with Stone's hands
 	Img planet_;
 	Img fortress_;
 	std::array<Img, 3> fighter_;
@@ -283,15 +283,15 @@ private:
 	double ship_y_ = 0.0;
 	double aim_x_ = 160.0;
 	double aim_y_ = 80.0;
-	double hand_x_ = 0.0;      // scostamento della cloche dal centro (segue il mirino, piu' lenta)
+	double hand_x_ = 0.0;      // yoke offset from the centre (follows the sight, slower)
 	double hand_y_ = 0.0;
 	double fire_cd_ = 0.0;
-	int shot_side_ = 0;        // da quale lato parte il prossimo colpo
+	int shot_side_ = 0;        // side of the next shot
 	double shake_ = 0.0;
 	double damage_flash_ = 0.0;
 	int wave_ = 0;
 	double wave_time_ = 0.0;
-	int difficulty_ = gd_medium;     // copiata da gamestate.difficulty quando parte il volo
+	int difficulty_ = gd_medium;     // copied from gamestate.difficulty when the flight starts
 	int kills_ = 0;
 	double fortress_t_ = -1.0;
 	double message_time_ = 0.0;
@@ -301,7 +301,7 @@ private:
 	double destroyed_t_ = 0.0;
 	double alarm_cd_ = 0.0;
 
-	// colori
+	// colours
 	std::uint8_t c_white_ = 0, c_grey_ = 0, c_dgrey_ = 0, c_red_ = 0, c_orange_ = 0, c_yellow_ = 0;
 	std::uint8_t c_cyan_ = 0, c_green_ = 0, c_blue_ = 0, c_dred_ = 0, c_black_ = 0;
 	std::array<std::uint8_t, 6> fire_ramp_{};
@@ -373,7 +373,7 @@ private:
 		}
 	}
 
-	// immagine scalata, centrata in (cx, cy); white = lampo bianco (colpito)
+	// scaled image, centred on (cx, cy); white = white flash (hit)
 	void blit_scaled(const Img& img, double cx, double cy, double scale, bool white, int clip_bottom)
 	{
 		if (img.w == 0 || scale <= 0.0)
@@ -438,7 +438,7 @@ bool Flight::load()
 	const auto dir = get_mod_dir() + "gfx/";
 	auto ok = load_bsm(dir + th_.background + ".bsm", space_);
 	ok = load_bsm(dir + "fl_cockpit.bsm", cockpit_) && ok;
-	load_bsm(dir + "fl_yoke.bsm", yoke_); // solo decorativa: se manca si vola lo stesso
+	load_bsm(dir + "fl_yoke.bsm", yoke_); // decorative only: if missing, you fly anyway
 	ok = load_bsm(dir + th_.destination + ".bsm", fortress_) && ok;
 
 	if (th_.start_object[0] != '\0')
@@ -494,7 +494,7 @@ void Flight::text(int x, int y, const std::string& s, std::uint8_t color, int fo
 	CA_CacheGrChunk(static_cast<std::int16_t>(STARTFONT + 2));
 	auto f = reinterpret_cast<const fontstruct*>(grsegs[STARTFONT + font].data());
 
-	// font 1 = grande, font 2 = piccolo: i testi lunghi passano al piccolo
+	// font 1 = large, font 2 = small: long texts switch to the small one
 	if (font == 1 && text_width(s, 1) > 250)
 	{
 		font = 2;
@@ -518,7 +518,7 @@ void Flight::text(int x, int y, const std::string& s, std::uint8_t color, int fo
 			{
 				if (src[(h * width) + w] != 0)
 				{
-					put(x + w + 1, y + h + 1, c_black_); // ombra
+					put(x + w + 1, y + h + 1, c_black_); // shadow
 					put(x + w, y + h, color);
 				}
 			}
@@ -560,8 +560,8 @@ void Flight::spawn_wave(int count, bool with_heavy)
 		enemies_.emplace_back(e);
 	}
 
-	flight_debug("ondata " + std::to_string(wave_) + ": " + std::to_string(count) + " navette, " +
-		std::to_string(diff().hp) + " colpi per abbatterle" + (with_heavy ? " + incrociatore" : ""));
+	flight_debug("wave " + std::to_string(wave_) + ": " + std::to_string(count) + " ships, " +
+		std::to_string(diff().hp) + " hits to bring them down" + (with_heavy ? " + cruiser" : ""));
 
 	play_effect_gain("fl_alarm", 0.6F, 0.0F);
 }
@@ -584,7 +584,7 @@ void Flight::explode(double sx, double sy, double scale, int count)
 	}
 }
 
-// Nemico abbattuto: esplosione, punti e suono.
+// Enemy down: explosion, points and sound.
 void Flight::kill_enemy(Enemy& e)
 {
 	e.alive = false;
@@ -609,7 +609,7 @@ void Flight::update(double dt, double mouse_dx, double mouse_dy, bool firing)
 	fire_cd_ -= dt;
 	alarm_cd_ -= dt;
 
-	// --- mirino e navetta ---
+	// --- sight and shuttle ---
 	const auto key_speed = 160.0 * dt;
 	aim_x_ += mouse_dx * 0.55;
 	aim_y_ += mouse_dy * 0.55;
@@ -622,7 +622,7 @@ void Flight::update(double dt, double mouse_dx, double mouse_dy, bool firing)
 	aim_x_ = std::max(62.0, std::min(258.0, aim_x_));
 	aim_y_ = std::max(24.0, std::min(136.0, aim_y_));
 
-	// --- cloche: segue il mirino con un ritardo, cosi' il movimento si legge ---
+	// --- yoke: follows the sight with a delay, so the movement reads clearly ---
 	const auto hand_target_x = std::max(-26.0, std::min(26.0, (aim_x_ - horizon_x) * 0.55));
 	const auto hand_target_y = std::max(-8.0, std::min(5.0, (aim_y_ - horizon_y) * 0.35));
 	const auto hand_k = std::min(1.0, dt * 4.5);
@@ -637,7 +637,7 @@ void Flight::update(double dt, double mouse_dx, double mouse_dy, bool firing)
 		ship_y_ = std::max(-9.0, std::min(9.0, ship_y_));
 	}
 
-	// --- stelle ---
+	// --- stars ---
 	const auto speed = t_ < 5.0 ? (8.0 + (t_ * 9.0)) : 55.0;
 
 	for (auto& s : stars_)
@@ -652,7 +652,7 @@ void Flight::update(double dt, double mouse_dx, double mouse_dy, bool firing)
 		}
 	}
 
-	// --- ondate ---
+	// --- waves ---
 	if (wave_ == 0 && t_ > 6.0)
 	{
 		wave_ = 1;
@@ -694,7 +694,7 @@ void Flight::update(double dt, double mouse_dx, double mouse_dy, bool firing)
 		fortress_t_ += dt;
 	}
 
-	// --- nemici ---
+	// --- enemies ---
 	for (auto& e : enemies_)
 	{
 		if (!e.alive)
@@ -718,7 +718,7 @@ void Flight::update(double dt, double mouse_dx, double mouse_dy, bool firing)
 		}
 		else if (!e.attacking)
 		{
-			// arriva da dietro e ci supera
+			// comes from behind and overtakes us
 			e.z += (e.heavy ? 30.0 : 42.0) * dt;
 			e.x += (e.base_x - e.x) * std::min(1.0, dt * 0.8);
 			e.y += (e.base_y - e.y) * std::min(1.0, dt * 0.8);
@@ -737,7 +737,7 @@ void Flight::update(double dt, double mouse_dx, double mouse_dy, bool firing)
 		}
 		else
 		{
-			// attacco: movimenti a otto davanti alla navetta
+			// attack: figure-of-eight movements in front of the shuttle
 			const auto wx = e.heavy ? 4.0 : 9.0;
 			const auto wy = e.heavy ? 2.0 : 4.0;
 			const auto tx = e.base_x + (std::sin(e.phase) * wx) + (ship_x_ * 0.5);
@@ -776,7 +776,7 @@ void Flight::update(double dt, double mouse_dx, double mouse_dy, bool firing)
 		e.vx = (e.x - old_x) / std::max(dt, 0.001);
 	}
 
-	// --- colpi nemici ---
+	// --- enemy shots ---
 	for (auto& b : bolts_)
 	{
 		b.x += b.vx * dt;
@@ -801,20 +801,20 @@ void Flight::update(double dt, double mouse_dx, double mouse_dy, bool firing)
 				}
 			}
 
-			b.z = -1000.0; // eliminato
+			b.z = -1000.0; // eliminated
 		}
 	}
 
 	bolts_.erase(std::remove_if(bolts_.begin(), bolts_.end(), [](const Bolt& b) { return b.z < -100.0; }), bolts_.end());
 
-	// --- raffiche del giocatore: proiettili verso il mirino ---
+	// --- player bursts: bullets towards the sight ---
 	if (firing && fire_cd_ <= 0.0 && !destroyed_ && t_ > 1.0)
 	{
 		fire_cd_ = 0.14;
 		shot_side_ ^= 1;
 		play_effect_gain("fl_laser", 0.5F, shot_side_ == 0 ? -0.4F : 0.4F);
 
-		// bersaglio: il nemico piu' vicino sotto il mirino (indice stabile nel vettore)
+		// target: the nearest enemy under the sight (stable index in the vector)
 		auto best = -1;
 
 		for (auto i = 0; i < static_cast<int>(enemies_.size()); ++i)
@@ -845,14 +845,14 @@ void Flight::update(double dt, double mouse_dx, double mouse_dy, bool firing)
 		}
 
 		Shot s;
-		s.x0 = shot_side_ == 0 ? 64.0 : 256.0;   // dai due lati della navetta
+		s.x0 = shot_side_ == 0 ? 64.0 : 256.0;   // from both sides of the shuttle
 		s.y0 = 146.0;
 		s.tx = aim_x_;
 		s.ty = aim_y_;
 		s.hit = best;
 		shots_.emplace_back(s);
 
-		// lampo alla bocca di fuoco
+		// flash at the gun mouth
 		Flash f;
 		f.x = s.x0;
 		f.y = s.y0;
@@ -861,7 +861,7 @@ void Flight::update(double dt, double mouse_dx, double mouse_dy, bool firing)
 		flashes_.emplace_back(f);
 	}
 
-	// --- volo dei proiettili e impatti ---
+	// --- bullet flight and impacts ---
 	for (auto& s : shots_)
 	{
 		s.t += dt;
@@ -905,7 +905,7 @@ void Flight::update(double dt, double mouse_dx, double mouse_dy, bool firing)
 
 	flashes_.erase(std::remove_if(flashes_.begin(), flashes_.end(), [](const Flash& f) { return f.t >= f.max_t; }), flashes_.end());
 
-	// --- particelle ---
+	// --- particles ---
 	for (auto& p : particles_)
 	{
 		p.x += p.vx * dt;
@@ -917,7 +917,7 @@ void Flight::update(double dt, double mouse_dx, double mouse_dy, bool firing)
 
 	particles_.erase(std::remove_if(particles_.begin(), particles_.end(), [](const Particle& p) { return p.life <= 0.0; }), particles_.end());
 
-	// --- distruzione della navetta ---
+	// --- shuttle destroyed ---
 	if (!destroyed_ && gamestate.health <= 0)
 	{
 		destroyed_ = true;
@@ -936,7 +936,7 @@ void Flight::update(double dt, double mouse_dx, double mouse_dy, bool firing)
 
 void Flight::render()
 {
-	// --- sfondo spaziale (scorre leggermente con la navetta) ---
+	// --- space background (scrolls slightly with the shuttle) ---
 	const auto off_x = static_cast<int>((ship_x_ * 3.0) + (t_ * 2.0) + 4096.0);
 	const auto off_y = static_cast<int>(ship_y_ * 2.0);
 
@@ -951,7 +951,7 @@ void Flight::render()
 		}
 	}
 
-	// --- oggetto di partenza che si allontana ---
+	// --- starting object moving away ---
 	if (t_ < 14.0 && !planet_.px.empty())
 	{
 		const auto k = t_ / 14.0;
@@ -963,7 +963,7 @@ void Flight::render()
 		}
 		else
 		{
-			// visto nello specchietto: rimpicciolisce in alto
+			// seen in the mirror: shrinks towards the top
 			const auto scale = 1.4 * (1.0 - k) + 0.05;
 			blit_scaled(planet_, 160.0 - (ship_x_ * 1.5), 40.0 - (k * 30.0), scale, false, view_bottom);
 		}
@@ -977,7 +977,7 @@ void Flight::render()
 		blit_scaled(fortress_, 160.0 - (ship_x_ * (1.0 - k)), 70.0 - (ship_y_ * (1.0 - k)), scale, false, view_bottom);
 	}
 
-	// --- stelle (scie) ---
+	// --- stars (trails) ---
 	for (const auto& s : stars_)
 	{
 		double sx = 0.0;
@@ -994,7 +994,7 @@ void Flight::render()
 		line(static_cast<int>(px), static_cast<int>(py), static_cast<int>(sx), static_cast<int>(sy), star_ramp_[static_cast<std::size_t>(shade)]);
 	}
 
-	// --- nemici (dal piu' lontano) ---
+	// --- enemies (from the farthest) ---
 	std::vector<const Enemy*> order;
 
 	for (const auto& e : enemies_)
@@ -1023,7 +1023,7 @@ void Flight::render()
 		blit_scaled(img, sx, sy, width / std::max(1, img.w), e->flash > 0.0, view_bottom);
 	}
 
-	// --- colpi nemici: sfere di plasma rosso ---
+	// --- enemy shots: balls of red plasma ---
 	for (const auto& b : bolts_)
 	{
 		double sx = 0.0;
@@ -1040,7 +1040,7 @@ void Flight::render()
 		disc(static_cast<int>(sx), static_cast<int>(sy), std::max(0, r / 2), c_yellow_);
 	}
 
-	// --- esplosioni ---
+	// --- explosions ---
 	for (const auto& p : particles_)
 	{
 		const auto k = 1.0 - (p.life / p.max_life);
@@ -1055,12 +1055,12 @@ void Flight::render()
 		}
 	}
 
-	// --- proiettili del giocatore: pallini giallo/arancione con una scia breve ---
+	// --- player bullets: yellow/orange dots with a short trail ---
 	for (const auto& s : shots_)
 	{
 		const auto k = std::min(1.0, s.t / std::max(0.001, s.travel));
 
-		// scia: quattro blocchi sempre piu' scuri alle spalle del colpo
+		// trail: four blocks, darker and darker behind the shot
 		for (auto i = 4; i >= 1; --i)
 		{
 			const auto kb = std::max(0.0, k - (i * 0.05));
@@ -1077,7 +1077,7 @@ void Flight::render()
 		put_view(static_cast<int>(bx), static_cast<int>(by), c_white_);
 	}
 
-	// --- lampi arancioni degli impatti ---
+	// --- orange impact flashes ---
 	for (const auto& f : flashes_)
 	{
 		const auto k = std::min(1.0, f.t / std::max(0.001, f.max_t));
@@ -1092,7 +1092,7 @@ void Flight::render()
 		put_view(static_cast<int>(f.x), static_cast<int>(f.y), c_white_);
 	}
 
-	// --- colpo subito: bordo rosso ---
+	// --- hit taken: red border ---
 	if (damage_flash_ > 0.0)
 	{
 		for (auto i = 0; i < 4; ++i)
@@ -1111,7 +1111,7 @@ void Flight::render()
 		}
 	}
 
-	// --- cabina ---
+	// --- cockpit ---
 	if (!cockpit_.px.empty())
 	{
 		for (auto y = 0; y < std::min(sh, cockpit_.h); ++y)
@@ -1128,10 +1128,10 @@ void Flight::render()
 		}
 	}
 
-	// --- cloche e mani, davanti al cruscotto ---
+	// --- yoke and hands, in front of the dashboard ---
 	draw_hands();
 
-	// --- mirino ---
+	// --- sight ---
 	if (!destroyed_)
 	{
 		const auto ax = static_cast<int>(aim_x_);
@@ -1150,7 +1150,7 @@ void Flight::render()
 
 	draw_hud();
 
-	// --- messaggi ---
+	// --- messages ---
 	if (message_time_ > 0.0 && !message_.empty())
 	{
 		const auto blink = message_time_ > 1.0 || std::fmod(message_time_, 0.3) < 0.2;
@@ -1167,11 +1167,11 @@ void Flight::render()
 	}
 }
 
-// Cloche e mani di Stone in basso al centro: scostamento e inclinazione seguono
-// il mirino (hand_x_, hand_y_), limitati perche' non escano dallo schermo.
+// Yoke and Stone's hands at the bottom centre: offset and tilt follow
+// the sight (hand_x_, hand_y_), limited so they do not leave the screen.
 void Flight::draw_hands()
 {
-	// cloche in alta definizione: la disegna lo strato HD sopra al cruscotto
+	// high definition yoke: drawn by the HD layer above the dashboard
 	if (flight_hands_ready())
 	{
 		auto& fh = flight_hands();
@@ -1188,14 +1188,14 @@ void Flight::draw_hands()
 		return;
 	}
 
-	const auto bottom = 152.0 + hand_y_;                  // appoggiata sul cruscotto
+	const auto bottom = 152.0 + hand_y_;                  // resting on the dashboard
 	const auto left = 160.0 + hand_x_ - (yoke_.w / 2.0);
-	const auto tilt = hand_x_ * 0.09;                     // la cloche ruota col mirino
+	const auto tilt = hand_x_ * 0.09;                     // the yoke turns with the sight
 	const auto top = static_cast<int>(bottom) - yoke_.h;
 
 	for (auto y = 0; y < yoke_.h; ++y)
 	{
-		// scorrimento orizzontale: cresce salendo, cosi' la cloche sembra inclinata
+		// horizontal shift: grows towards the top, so the yoke seems tilted
 		const auto shear = static_cast<int>(tilt * (yoke_.h - 1 - y) / 8.0);
 
 		for (auto x = 0; x < yoke_.w; ++x)
@@ -1212,21 +1212,21 @@ void Flight::draw_hands()
 
 void Flight::draw_hud()
 {
-	// con la cloche HD gli strumenti si stringono ai lati e il radar sale sul montante, cosi' le mani non li coprono
+	// with the HD yoke the instruments move to the sides and the radar up on the frame, so the hands do not cover them
 	const auto hd = flight_hands_ready();
 	const auto bar_end = hd ? 68 : 92;
 	const auto right_x = hd ? 253 : 228;
 	const auto right_w = hd ? 49 : 74;
 
-	// schermo sinistro: scudi
+	// left screen: shields
 	text(18, 163, "SHIELDS", c_cyan_, 2, false);
 	const auto hp = std::max(0, std::min(100, static_cast<int>(gamestate.health)));
 	const auto bar_color = hp > 50 ? c_green_ : (hp > 25 ? c_yellow_ : c_red_);
 	fill_rect(18, 176, bar_end, 186, c_dgrey_);
 	fill_rect(18, 176, 18 + (((bar_end - 18) * hp) / 100), 186, bar_color);
 
-	// Le tre spie sul cruscotto dicono quanto sei in pericolo (prima erano solo dipinte):
-	// verde = cielo libero, giallo = nemici in arrivo, rosso = colpi diretti contro di te.
+	// The three lights on the dashboard show how much danger you are in (they used to be just painted):
+	// green = clear sky, yellow = enemies coming, red = shots heading for you.
 	{
 		auto threat = 0;
 
@@ -1249,7 +1249,7 @@ void Flight::draw_hud()
 
 		if (hd)
 		{
-			fill_rect(98, 184, 116, 188, c_dgrey_); // quelle dipinte sul cruscotto restano dietro le mani
+			fill_rect(98, 184, 116, 188, c_dgrey_); // those painted on the dashboard stay behind the hands
 		}
 
 		fill_rect(lx, ly, lx + 4, ly + 4, threat == 2 && blink ? c_red_ : off_r);
@@ -1257,7 +1257,7 @@ void Flight::draw_hud()
 		fill_rect(lx + 14, ly, lx + 18, ly + 4, threat == 0 ? c_green_ : off_g);
 	}
 
-	// schermo destro: abbattuti e distanza
+	// right screen: kills and distance
 	text(right_x, 163, "KILLS: " + std::to_string(kills_), c_cyan_, 2, false);
 	text(right_x, 186, "COURSE", c_grey_, 2, false);
 	auto progress = 0.0;
@@ -1274,7 +1274,7 @@ void Flight::draw_hud()
 	fill_rect(right_x, 175, right_x + right_w, 181, c_dgrey_);
 	fill_rect(right_x, 175, right_x + static_cast<int>(right_w * progress), 181, c_blue_);
 
-	// radar centrale: navetta al centro, nemici davanti (su) e dietro (giu')
+	// central radar: shuttle in the middle, enemies ahead (up) and behind (down)
 	const auto rx = 160;
 	const auto ry = hd ? 7 : 176;
 	const auto range_z = hd ? 5.0 : 16.0;
@@ -1322,21 +1322,21 @@ bool Flight::run()
 {
 	if (!load())
 	{
-		return true; // grafica mancante: si salta direttamente all'arrivo
+		return true; // missing graphics: jump straight to the arrival
 	}
 
 	init_colors();
-	difficulty_ = static_cast<int>(gamestate.difficulty); // il volo segue la difficolta' della partita
+	difficulty_ = static_cast<int>(gamestate.difficulty); // the flight follows the difficulty of the game
 
-	// prova: BSTONE_MOD_FLIGHT_DIFF=0..3 forza la difficolta' (baby, easy, medium, hard)
+	// test: BSTONE_MOD_FLIGHT_DIFF=0..3 forces the difficulty (baby, easy, medium, hard)
 	if (const auto* forced = SDL_getenv("BSTONE_MOD_FLIGHT_DIFF"))
 	{
 		difficulty_ = std::max(0, std::min(3, std::atoi(forced)));
 	}
 
-	flight_debug("difficolta' " + std::string{diff().name} + " (" + std::to_string(difficulty_) + "): navette per ondata " +
+	flight_debug("difficulty " + std::string{diff().name} + " (" + std::to_string(difficulty_) + "): ships per wave " +
 		std::to_string(diff().wave1) + "/" + std::to_string(diff().wave2) + "/" + std::to_string(diff().wave3) +
-		", colpi per caccia " + std::to_string(diff().hp) + ", incrociatore " + std::to_string(diff().heavy_hp));
+		", hits per fighter " + std::to_string(diff().hp) + ", cruiser " + std::to_string(diff().heavy_hp));
 
 	for (auto i = 0; i < 140; ++i)
 	{
@@ -1358,7 +1358,7 @@ bool Flight::run()
 	in_clear_mouse_deltas();
 	IN_ClearKeysDown();
 
-	// palette normale del gioco (niente lampi rossi o schermo sfumato)
+	// normal game palette (no red flashes or faded screen)
 	VL_SetPalette(0, 256, vgapal);
 	screenfaded = false;
 
@@ -1389,7 +1389,7 @@ bool Flight::run()
 
 		if (autopilot)
 		{
-			// prova automatica: il mirino insegue il nemico piu' vicino
+			// automatic test: the sight follows the nearest enemy
 			for (const auto& e : enemies_)
 			{
 				double sx = 0.0;
@@ -1408,7 +1408,7 @@ bool Flight::run()
 		update(dt, mdx, mdy, firing || auto_fire);
 		render();
 
-		// dissolvenza finale
+		// final fade
 		if (fortress_t_ > 12.0 && !destroyed_)
 		{
 			if (fade == 0.0)
@@ -1428,7 +1428,7 @@ bool Flight::run()
 			{
 				for (auto x = 0; x < sw; ++x)
 				{
-					// dissolvenza "a scacchiera" (la palette resta quella del gioco)
+					// checkerboard fade (the palette stays that of the game)
 					if (((x * 7) + (y * 13)) % 16 < threshold)
 					{
 						fb_[static_cast<std::size_t>((y * sw) + x)] = c_black_;
@@ -1478,7 +1478,7 @@ bool run_flight_minigame(int theme)
 {
 	if (SDL_getenv("BSTONE_MOD_LEVEL_SOAK") != nullptr || SDL_getenv("BSTONE_MOD_WORLD_TEST") != nullptr)
 	{
-		return true; // test automatico dei passaggi: niente volo
+		return true; // automatic test of the transitions: no flight
 	}
 
 	auto flight = Flight{theme};

@@ -1,4 +1,4 @@
-"""Sintesi procedurale degli effetti sonori del mod (44.1 kHz)."""
+"""Procedural synthesis of the mod sound effects (44.1 kHz)."""
 import os
 import subprocess
 import sys
@@ -88,12 +88,12 @@ def save(name, x, peak=0.9, stereo_width=0.0):
     m = np.max(np.abs(x))
     if m > 0:
         x = x / m * peak
-    # taglia la coda silenziosa del riverbero
+    # cuts the silent tail of the reverb
     level = np.max(np.abs(x), axis=1)
     above = np.nonzero(level > 0.001)[0]
     if len(above):
         x = x[: above[-1] + 1].copy()
-    # micro fade-out per evitare click
+    # micro fade-out to avoid clicks
     f = min(len(x), int(SR * 0.01))
     x[-f:] *= np.linspace(1, 0, f)[:, None]
     pcm = (np.clip(x, -1, 1) * 32767).astype(np.int16)
@@ -107,7 +107,7 @@ def save(name, x, peak=0.9, stereo_width=0.0):
 
 
 # ---------------------------------------------------------------------------
-# Armi
+# Weapons
 # ---------------------------------------------------------------------------
 
 def mech_click(freq=3500, sec=0.03, tau=0.004):
@@ -142,7 +142,7 @@ def rifle_shot(heavy=False, seed=0):
 
 
 # ---------------------------------------------------------------------------
-# Ambiente
+# Ambience
 # ---------------------------------------------------------------------------
 
 def footstep(variant):
@@ -152,7 +152,7 @@ def footstep(variant):
     def hit(delay, gain, bright):
         n = r.standard_normal(len(t))
         x = bp(n, 120, bright) * np.exp(-t / (0.012 + r.random() * 0.006))
-        # risonanza metallica del pavimento della stazione
+        # metallic resonance of the station floor
         f = 380 + r.random() * 160
         x += np.sin(2 * np.pi * f * t) * np.exp(-t / 0.035) * 0.25
         x += np.sin(2 * np.pi * f * 2.76 * t) * np.exp(-t / 0.02) * 0.1
@@ -205,7 +205,7 @@ def door(opening=True, seed=0):
 
 
 # ---------------------------------------------------------------------------
-# Interfaccia e raccolta oggetti
+# Interface and pickups
 # ---------------------------------------------------------------------------
 
 def ui_tone(freqs, durs, gain=1.0):
@@ -248,7 +248,7 @@ def knife_swing():
     env = np.sin(np.pi * np.clip(t / 0.22, 0, 1)) ** 2
     sweep = np.zeros(len(t))
     n = noise(sec)
-    # fruscio che sale e scende di tono
+    # rustle rising and falling in pitch
     for lo, hi, g in ((800, 2500, 0.6), (2500, 6000, 0.4)):
         sweep += bp(n, lo, hi) * g
     return sweep * env
@@ -266,7 +266,7 @@ def knife_hit():
 def crossbow_fire():
     sec = 0.6
     t = t_axis(sec)
-    # corda che scatta: tono basso che vibra e si smorza
+    # snapping string: low tone that vibrates and dies away
     twang = np.sin(2 * np.pi * (180 + 60 * np.exp(-t / 0.02)) * t) * np.exp(-t / 0.12)
     twang += 0.4 * np.sin(2 * np.pi * 362 * t) * np.exp(-t / 0.08)
     snap = mech_click(2800, 0.04, 0.004) * 0.8
@@ -278,7 +278,7 @@ def crossbow_reload():
     sec = 0.9
     creak = np.zeros(int(SR * sec))
     t = t_axis(sec)
-    # leva che tende la corda: cigolii + scatto finale
+    # lever drawing the string: creaks + final click
     for k in range(5):
         d = int(SR * (0.05 + k * 0.1))
         c = bp(noise(0.06), 600 + k * 80, 2200) * np.hanning(int(SR * 0.06))
@@ -351,7 +351,7 @@ def gold_bar():
 
 
 def door_locked():
-    # maniglia che non cede + anta che sbatte contro la serratura
+    # handle that does not give + door hitting the lock
     rattle = np.zeros(int(SR * 0.6))
     for i, d in enumerate((0.0, 0.09, 0.17)):
         k = mech_click(1400 + i * 200, 0.06, 0.01)
@@ -380,12 +380,12 @@ def siren():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    # Armi: silenziate (stealth) e da fuoco
+    # Weapons: silenced (stealth) and loud
     save("023", suppressed_shot(0.8, 1), 0.42)   # Auto-Charge Pistol
     save("024", suppressed_shot(1.15, 2), 0.5)   # Slow Fire Protector
     save("026", rifle_shot(False, 3), 0.85)      # Rapid Assault Weapon
     save("011", rifle_shot(True, 4), 0.9)        # Dual Neutron Disruptor
-    # Porte
+    # Doors
     save("018", door(True, 1), 0.6)
     save("019", door(False, 2), 0.6)
     save("081", door(True, 3), 0.65)
@@ -395,16 +395,16 @@ def main():
     save("005", ui_tick(), 0.35)
     save("032", ui_tone([880, 1320], [0.06, 0.12]), 0.45)
     save("039", ui_tone([990, 660], [0.06, 0.12]), 0.45)
-    # Raccolta munizioni e armi
+    # Ammo and weapon pickups
     save("031", mag_click(), 0.6)
     for idx in ("002", "030", "038", "060"):
         save(idx, weapon_rack(), 0.65)
-    # Passi e bossoli
+    # Footsteps and casings
     for i in range(6):
         save(f"footstep_{i + 1}", footstep(i), 0.7)
     for i in range(4):
         save(f"casing_{i + 1}", casing(i), 0.6)
-    # armi stealth
+    # stealth weapons
     save("knife_swing", knife_swing(), 0.5)
     save("knife_hit", knife_hit(), 0.6)
     save("crossbow_fire", crossbow_fire(), 0.6)
@@ -412,7 +412,7 @@ def main():
     save("crossbow_dry", crossbow_dry(), 0.4)
     save("weapon_draw", weapon_draw(), 0.45)
     save("grenade_throw", grenade_throw(), 0.5)
-    # soldi: sacco di soldi, bottino, lingotti d'oro, bonus
+    # money: money bag, loot, gold bars, bonus
     save("035", bills(), 0.6)
     save("036", cash_register(), 0.6)
     save("037", gold_bar(), 0.65)

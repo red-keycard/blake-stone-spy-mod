@@ -1,14 +1,14 @@
-"""Renderizza le braccia GDQuest (CC-BY-NC-SA 4.0) in posa sulle armi della mod.
+"""Renders the GDQuest arms (CC-BY-NC-SA 4.0) posed on the mod weapons.
 
-Uso: python3 arms_render.py job.json
+Usage: python3 arms_render.py job.json
 job = {
   "res": [W, H], "pitch": rad, "hfov": deg, "pixel_aspect": 1.2,
-  "right": [x, y, z],              # centro dell'impugnatura (cm, spazio occhio della mod)
-  "left":  [x, y, z] | null,       # punto d'appoggio della mano sinistra (null = presa a due mani della pistola)
+  "right": [x, y, z],              # centre of the grip (cm, eye space of the mod)
+  "left":  [x, y, z] | null,       # support point of the left hand (null = two-handed pistol hold)
   "left_mode": "pistol" | "under" | "grip",
-  "out": "/tmp/arms_xxx"           # scrive out.png (RGBA) e out_pos.npy (posizioni mondo in cm)
+  "out": "/tmp/arms_xxx"           # writes out.png (RGBA) and out_pos.npy (world positions in cm)
 }
-Spazio occhio della mod (x destra, y su, z avanti, cm) -> Blender (X = x, Y = z, Z = y, metri).
+Eye space of the mod (x right, y up, z forward, cm) -> Blender (X = x, Y = z, Z = y, metres).
 """
 import json
 import math
@@ -29,7 +29,7 @@ SLEEVE = tuple(job.get('sleeve', (0.05, 0.09, 0.16))) + (1.0,)
 
 
 def B(p):
-    """cm spazio mod -> metri Blender."""
+    """cm in mod space -> Blender metres."""
     x, y, z = p
     return mathutils.Vector((x / 100.0, z / 100.0, y / 100.0))
 
@@ -48,7 +48,7 @@ if hasattr(act, 'slots') and len(act.slots):
     rig.animation_data.action_slot = act.slots[0]
 sc.frame_set(0)
 
-# --- materiale: pelle, unghie, guanti (maschere nei colori dei vertici) + manica sull'avambraccio
+# --- material: skin, nails, gloves (masks in the vertex colours) + sleeve on the forearm
 m = bpy.data.materials.new('ArmsMat')
 m.use_nodes = True
 nt = m.node_tree
@@ -74,7 +74,7 @@ def mix(fac, a, b):
 c = mix(sep.outputs['Blue'], SKIN, SKIN_EXT)
 c = mix(sep.outputs['Green'], c, NAILS)
 c = mix(sep.outputs['Red'], c, GLOVE)
-# manica: tutto cio' che sta oltre il polso (distanza dalla mano lungo il braccio) -> tessuto della tuta
+# sleeve: everything beyond the wrist (distance from the hand along the arm) -> suit fabric
 attr = nt.nodes.new('ShaderNodeAttribute')
 attr.attribute_name = 'sleeve'
 c = mix(attr.outputs['Fac'], c, SLEEVE)
@@ -83,7 +83,7 @@ bs.inputs['Roughness'].default_value = 0.75
 arms.data.materials.clear()
 arms.data.materials.append(m)
 
-# attributo "sleeve" = peso dei gruppi di vertici dell'avambraccio/braccio
+# "sleeve" attribute = weight of the forearm/arm vertex groups
 vg_names = [g.name for g in arms.vertex_groups]
 sleeve_groups = {arms.vertex_groups[n].index for n in vg_names
                  if any(k in n for k in ('forearm', 'upper_arm', 'shoulder'))}
@@ -97,10 +97,10 @@ for v in mesh.vertices:
     vals.append(1.0 if ws > 0.55 and wh < 0.25 else 0.0)
 at.data.foreach_set('value', vals)
 
-# --- posa: la presa della pistola dell'animazione Idle e' la base
+# --- pose: the pistol hold of the Idle animation is the base
 rig.rotation_mode = 'XYZ'
-rig.rotation_euler = (0, 0, math.pi)          # le braccia guardano verso +Y (avanti nella mod)
-K = job.get('scale', 0.75)                    # la mod ha armi vicine all'occhio: braccia in scala
+rig.rotation_euler = (0, 0, math.pi)          # the arms look towards +Y (forward in the mod)
+K = job.get('scale', 0.75)                    # the mod has weapons close to the eye: arms to scale
 rig.scale = (K, K, K)
 bpy.context.view_layer.update()
 
@@ -116,12 +116,12 @@ def palm_center(side):
     return sum(pts, mathutils.Vector()) / len(pts)
 
 
-# allinea la presa: l'indice destro (disteso lungo il carrello) diventa l'asse dell'arma (+Y)
+# aligns the hold: the right index (stretched along the slide) becomes the weapon axis (+Y)
 fwd = bone_world('DEF-f_index.03.R', True) - bone_world('DEF-f_index.01.R')
 yaw = math.atan2(fwd.x, fwd.y)
 rig.rotation_euler = (0, 0, math.pi + yaw)
 bpy.context.view_layer.update()
-# dita della destra: pugno (coltello, granata) o mano aperta
+# fingers of the right hand: fist (knife, grenade) or open hand
 if job.get('right_fist'):
     for k in (1, 2, 3):
         src = rig.pose.bones[f'DEF-f_middle.0{k}.R']
@@ -136,12 +136,12 @@ if job.get('right_open'):
             b.rotation_quaternion = (1, 0, 0, 0)
             b.rotation_euler = (0, 0, 0)
 bpy.context.view_layer.update()
-# l'impugnatura sta tra i due palmi della presa a due mani (posa Idle)
+# the grip is between the two palms of the two-handed hold (Idle pose)
 grip = (palm_center('R') + palm_center('L')) / 2
 target_r = B(job['right'])
 rig.location += target_r + mathutils.Vector(job.get('right_offset', (0.0, 0.0, 0.0))) - grip
 bpy.context.view_layer.update()
-# rotazione dell'arma (rinculo, colpi di coltello): ruota tutto attorno all'impugnatura
+# weapon rotation (recoil, knife strokes): turns everything around the grip
 if job.get('right_rot'):
     Rm = mathutils.Matrix(job['right_rot'])
     P = mathutils.Matrix(((1, 0, 0), (0, 0, 1), (0, 1, 0)))
@@ -150,7 +150,7 @@ if job.get('right_rot'):
     rig.matrix_world = g4 @ Rb @ g4.inverted() @ rig.matrix_world
     bpy.context.view_layer.update()
 
-# mano sinistra sul paramano / impugnatura anteriore: IK sul braccio + orientamento della mano
+# left hand on the handguard / front grip: IK on the arm + orientation of the hand
 left_mode = job.get('left_mode', 'pistol')
 if job.get('left_hidden'):
     job['left'] = [-40.0, -60.0, 5.0]
@@ -159,12 +159,12 @@ if job.get('left') is not None and left_mode != 'pistol':
     V = mathutils.Vector
     lp = B(job['left'])
     if left_mode == 'grip':
-        # come la mano destra sulla pistola: palmo verso destra, dita attorno all'impugnatura
+        # like the right hand on the pistol: palm to the right, fingers around the grip
         X = V((1.0, 0.0, 0.0))
         Y = V((0.05, 0.97, -0.25))
         palm = lp + V((-0.03 * K, 0.0, 0.0))
     else:
-        # sotto il paramano: palmo in su, dita verso destra-avanti che salgono sul fianco
+        # under the handguard: palm up, fingers right-forward rising on the side
         X = V(job.get('left_palm_axis', (0.0, 0.0, -1.0)))
         Y = V(job.get('left_fingers', (0.55, 0.8, 0.1)))
         palm = lp + V((-0.01 * K, 0.0, -0.022 * K))
@@ -196,12 +196,12 @@ if job.get('left') is not None and left_mode != 'pistol':
     cr.target = rot
     bpy.context.view_layer.update()
 
-# --- telecamera della mod
+# --- camera of the mod
 cam_d = bpy.data.cameras.new('cam')
 cam = bpy.data.objects.new('cam', cam_d)
 sc.collection.objects.link(cam)
 cam.location = (0, 0, 0)
-cam.rotation_euler = (math.pi / 2 - job['pitch'], 0, 0)    # guarda +Y, inclinata in basso
+cam.rotation_euler = (math.pi / 2 - job['pitch'], 0, 0)    # looks at +Y, tilted down
 cam_d.sensor_fit = 'HORIZONTAL'
 cam_d.angle = math.radians(job['hfov'])
 cam_d.clip_start = 0.01
@@ -211,7 +211,7 @@ sc.render.pixel_aspect_x = 1.0
 sc.render.pixel_aspect_y = job.get('pixel_aspect', 1.2)
 sc.camera = cam
 
-# luci coerenti con il renderer SDF: principale dall'alto a sinistra, controluce, cielo
+# lights consistent with the SDF renderer: key from the upper left, rim, sky
 sun = bpy.data.lights.new('key', 'SUN')
 sun.energy = 2.6
 so = bpy.data.objects.new('key', sun)
@@ -239,7 +239,7 @@ sc.render.image_settings.color_mode = 'RGBA'
 sc.render.filepath = job['out'] + '.png'
 bpy.ops.render.render(write_still=True)
 
-# profondita' per la fusione con le armi: raggi identici a quelli del renderer SDF
+# depth for merging with the weapons: same rays as the SDF renderer
 from mathutils.bvhtree import BVHTree
 dg = bpy.context.evaluated_depsgraph_get()
 ev = arms.evaluated_get(dg)
@@ -256,7 +256,7 @@ for j in range(H):
     yy = (H / 2 - (j + 0.5)) * pa
     for i in range(W):
         xx = (i + 0.5) - W / 2
-        # direzione nello spazio occhio della mod (x, y, z) con inclinazione in basso
+        # direction in the eye space of the mod (x, y, z) tilted down
         dx, dy, dz = xx, yy, f
         dy, dz = dy * cp - dz * sp, dy * sp + dz * cp
         d = mathutils.Vector((dx, dz, dy)).normalized()

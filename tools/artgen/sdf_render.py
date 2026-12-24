@@ -1,6 +1,6 @@
-"""Piccolo renderer a campi di distanza (SDF) per creare sprite "pre-renderizzati"
-nello stile anni '90: si modella l'arma con forme semplici, si illumina,
-poi si riduce alla risoluzione dello sprite e si converte alla palette del gioco."""
+"""Small distance field (SDF) renderer to create sprites that look "pre-rendered"
+in the style of the 90s: the weapon is modelled with simple shapes, lit,
+then reduced to the sprite resolution and converted to the game palette."""
 import math
 
 import numpy as np
@@ -25,7 +25,7 @@ def rot_z(a):
     return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
 
 
-# --- primitive (p: array N x 3, coordinate locali) -------------------------------
+# --- primitives (p: N x 3 array, local coordinates) -------------------------------
 
 def sd_round_box(p, b, r):
     q = np.abs(p) - (np.array(b) - r)
@@ -60,7 +60,7 @@ class Shape:
         self.subtract = subtract
 
     def dist(self, p):
-        local = (p - self.pos) @ self.rot  # rot ortonormale: trasposta = inversa
+        local = (p - self.pos) @ self.rot  # orthonormal rot: transpose = inverse
         return self.fn(local)
 
 
@@ -132,7 +132,7 @@ def render(shapes, width, height, cam_pos, look_at, fov_deg=40, light=(-0.5, 0.8
         color[hidx] = col
     img = color.reshape(H, W, 3)
     alpha = hit.reshape(H, W).astype(float)
-    # riduzione (supersampling) alla risoluzione dello sprite
+    # reduction (supersampling) to the sprite resolution
     img = img.reshape(height, ss, width, ss, 3)
     alpha = alpha.reshape(height, ss, width, ss)
     a = alpha.mean(axis=(1, 3))

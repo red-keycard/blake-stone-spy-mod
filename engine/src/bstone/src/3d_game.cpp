@@ -474,13 +474,13 @@ void ScanInfoPlane()
 				continue;
 			}
 
-			// [mod] creature e veicoli della mod
+			// [mod] creatures and vehicles of the mod
 			if (assets_info.is_aog() && bstone_mod::spawn_map_actor(tile, x, y))
 			{
 				continue;
 			}
 
-			// [mod] oggetti di strada (auto, lampioni, ...)
+			// [mod] street objects (cars, lamp posts, ...)
 			{
 				const auto mod_static_type = bstone_mod::map_code_to_static_type(tile);
 
@@ -3220,7 +3220,7 @@ void Died()
 
 	gamestate.weapon = -1; // take away weapon
 	sd_play_player_voice_sound(PLAYERDEATHSND);
-	// [mod] senza ossigeno o sotto i micrometeoriti non c'e' un colpevole da guardare
+	// [mod] without oxygen or under the micrometeoroids there is no attacker to look at
 	iangle = killerobj != nullptr ? CalcAngle(player, killerobj) : static_cast<std::int16_t>(player->angle);
 
 	RotateView(iangle, DEATHROTATE);
@@ -3566,8 +3566,8 @@ restartgame:
 				last_map_tile_y = player->tiley;
 			}
 
-			bstone_mod::run_mission_report(); // [mod] rapporto dell'agente sul piano appena lasciato
-			bstone_mod::run_shop(); // [mod] terminale di rifornimento tra un piano e l'altro
+			bstone_mod::run_mission_report(); // [mod] agent report on the floor just left
+			bstone_mod::run_shop(); // [mod] supply terminal between floors
 		case ex_warped:
 			ClearMemory();
 // FIXME
@@ -3608,19 +3608,19 @@ restartgame:
 
 
 		case ex_victorious:
-			// [mod] collegamento tra le missioni: hangar -> volo -> missione successiva
+			// [mod] link between missions: hangar -> flight -> next mission
 			if (playstate == ex_victorious)
 			{
 				const auto mod_action = bstone_mod::mission_victory_action();
 
 				if (mod_action == 2)
 				{
-					// nuova missione: si azzerano i piani visitati e le statistiche,
-					// ma si tengono armi, salute, punteggio e vite
+					// new mission: visited floors and statistics are reset,
+					// but weapons, health, score and lives are kept
 					InitPlaytemp();
 					gamestuff.clear();
-					gamestate.initialize_barriers(); // [mod] interruttori delle barriere della nuova missione
-					gamestate.boss_key_dropped = false; // [mod] Goldfire del piano 9 lascia di nuovo la carta d'oro
+					gamestate.initialize_barriers(); // [mod] barrier switches of the new mission
+					gamestate.boss_key_dropped = false; // [mod] floor 9 Goldfire drops the gold card again
 
 					for (int i = 0; i < assets_info.get_stats_levels_per_episode(); ++i)
 					{

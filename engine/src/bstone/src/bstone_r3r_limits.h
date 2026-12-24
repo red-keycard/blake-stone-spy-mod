@@ -31,7 +31,7 @@ struct R3rLimits
 
 	static constexpr int max_shaders() { return 2; }
 	static constexpr int max_shader_stages() { return 1; }
-	static constexpr int max_shader_vars() { return 48; } // [mod] 16 -> 48: luci dinamiche ed effetti
+	static constexpr int max_shader_vars() { return 48; } // [mod] 16 -> 48: dynamic lights and effects
 
 	static constexpr int max_vertex_inputs() { return 16; }
 	static constexpr int max_vertex_attributes() { return 16; }

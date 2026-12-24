@@ -134,7 +134,7 @@ constexpr auto MINDIST = bstone::math::fixed_to_floating(0x5800);
 
 constexpr auto MAXACTORS = 200; // max number of nazis, etc / map
 
-#define MAXSTATS (1024) // max number of lamps, bonus, etc [mod: 400 -> 1024, la mod aggiunge sirene, telecamere e caricatori]
+#define MAXSTATS (1024) // max number of lamps, bonus, etc [mod: 400 -> 1024, the mod adds sirens, cameras and magazines]
 #define MAXDOORS (64) // max number of sliding doors
 #define MAXCONCESSIONS (15) // max number of concession machines
 #define MAXWALLTILES (64) // max number of wall tiles

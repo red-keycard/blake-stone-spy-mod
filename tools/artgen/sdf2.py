@@ -1,12 +1,12 @@
-"""Renderer SDF v2 per le armi in prima persona.
+"""SDF renderer v2 for the first person weapons.
 
-Differenze rispetto a sdf_render:
-  * gruppi con unione morbida (smooth-min): mani, dita e polsi diventano un'unica
-    superficie organica invece di blocchi accostati;
-  * luce principale + controluce + occlusione ambientale approssimata;
-  * telecamera "da tiratore": occhio nell'origine, sguardo lungo +z, si renderizza
-    solo una finestra (in basso al centro) dello schermo virtuale 320x130 del gioco,
-    con i pixel VGA alti 1.2 volte la larghezza.
+Differences from sdf_render:
+  * groups with a soft union (smooth-min): hands, fingers and wrists become a single
+    organic surface instead of blocks side by side;
+  * key light + rim light + approximate ambient occlusion;
+  * shooter camera: eye at the origin, looking along +z, rendering
+    only a window (bottom centre) of the 320x130 virtual screen of the game,
+    with VGA pixels 1.2 times taller than wide.
 """
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import paths  # noqa: E401,E402
 import math
@@ -21,7 +21,7 @@ HFOV = 96.0
 
 
 class G(Shape):
-    """Shape con gruppo di unione morbida (k = raggio di raccordo)."""
+    """Shape with a soft union group (k = blend radius)."""
 
     def __init__(self, fn, color, spec=0.2, shine=12, pos=(0, 0, 0), rot=None, group=None, k=0.0, **kw):
         super().__init__(fn, color, spec, shine, pos, rot, **kw)
@@ -67,7 +67,7 @@ def scene_dist(shapes, p):
 
 def render_view(shapes, x0, y0, w, h, ss=3, steps=110, pitch=0.0,
                 light=(-0.45, 0.75, -0.55), rim=(0.8, 0.3, 0.6), vw=None, vh=None, hfov=None, raw=False):
-    """Renderizza la finestra [x0, x0+w) x [y0, y0+h) dello schermo virtuale vw x vh."""
+    """Renders the window [x0, x0+w) x [y0, y0+h) of the virtual screen vw x vh."""
     vw = vw or VIEW_W
     vh = vh or VIEW_H
     f = (vw / 2) / math.tan(math.radians(hfov or HFOV) / 2)
@@ -103,7 +103,7 @@ def render_view(shapes, x0, y0, w, h, ss=3, steps=110, pitch=0.0,
             nrm[:, k] = scene_dist(shapes, p + o)[0] - scene_dist(shapes, p - o)[0]
         nrm = normalize(nrm)
         _, mat = scene_dist(shapes, p)
-        # occlusione ambientale: quanto spazio libero c'e' lungo la normale
+        # ambient occlusion: how much free space there is along the normal
         ao = np.ones(len(p))
         for i, step in enumerate((0.25, 0.6, 1.2)):
             dd = scene_dist(shapes, p + nrm * step)[0]
@@ -149,30 +149,30 @@ def render_view(shapes, x0, y0, w, h, ss=3, steps=110, pitch=0.0,
 
 
 def project(pt, pitch=0.0):
-    """Punto 3D (spazio occhio) -> coordinate dello schermo virtuale."""
+    """3D point (eye space) -> virtual screen coordinates."""
     p = np.array(pt, float) @ rot_x(pitch)
     f = (VIEW_W / 2) / math.tan(math.radians(HFOV) / 2)
     return VIEW_W / 2 + p[0] * f / p[2], VIEW_H / 2 - p[1] * f / p[2] / PIXEL_ASPECT
 
 
 # ----------------------------------------------------------------------------------
-# Mani e braccia
+# Hands and arms
 # ----------------------------------------------------------------------------------
-GLOVE = (176, 134, 92)       # guanto tattico color sabbia
-GLOVE_PAD = (90, 60, 28)     # rinforzi sulle nocche
+GLOVE = (176, 134, 92)       # sand coloured tactical glove
+GLOVE_PAD = (90, 60, 28)     # reinforcements on the knuckles
 GLOVE_D = (150, 110, 70)
-SLEEVE = (34, 62, 96)        # manica della tuta di Blake
+SLEEVE = (34, 62, 96)        # sleeve of Blake's suit
 CUFF = (24, 28, 34)
 
 
 def _chain(start, direction, bend_axis, lengths, angles, radii):
-    """Segmenti di un dito: ogni falange ruota di angles[i] attorno a bend_axis."""
+    """Finger segments: every phalanx turns by angles[i] around bend_axis."""
     segs = []
     p = np.array(start, float)
     d = normalize(np.array(direction, float))
     ax = normalize(np.array(bend_axis, float))
     for L, a, (r0, r1) in zip(lengths, angles, radii):
-        # rotazione di Rodrigues
+        # Rodrigues rotation
         c, s = math.cos(a), math.sin(a)
         d = d * c + np.cross(ax, d) * s + ax * (ax @ d) * (1 - c)
         q = p + d * L
@@ -183,12 +183,12 @@ def _chain(start, direction, bend_axis, lengths, angles, radii):
 
 def hand(s, group, M, origin, curl=1.0, thumb='wrap', left=False, fist=0.0, spread=1.0,
          forearm=(0.0, -0.35, -1.0), forearm_len=40.0, glove=GLOVE, forearm_world=None):
-    """Mano guantata con polso e avambraccio.
+    """Gloved hand with wrist and forearm.
 
-    Spazio locale della mano: origine al centro del palmo; +z verso le dita,
-    +y dorso della mano, +x verso il mignolo per la destra (verso il pollice per la sinistra
-    e' -x specchiato). M: matrice 3x3 che orienta la mano nello spazio occhio.
-    curl: piegatura delle dita (1 = pugno attorno a un'impugnatura di ~3 cm).
+    Local space of the hand: origin at the centre of the palm; +z towards the fingers,
+    +y back of the hand, +x towards the little finger for the right hand (towards the thumb for the left
+    it is mirrored -x). M: 3x3 matrix that orients the hand in eye space.
+    curl: bend of the fingers (1 = fist around a grip of about 3 cm).
     """
     M = np.array(M, float)
     o = np.array(origin, float)
@@ -202,12 +202,12 @@ def hand(s, group, M, origin, curl=1.0, thumb='wrap', left=False, fist=0.0, spre
         s.append(G(lambda p, a=a, b=b, r0=r0, r1=r1: sd_tapered_capsule(p, a, b, r0, r1), color, spec, shine,
                    group=group, k=0.9))
 
-    # palmo: box arrotondato orientato
+    # palm: oriented rounded box
     s.append(G(lambda p: sd_round_box(p, (4.1, 1.5, 4.4), 1.4), glove, 0.12, 8, pos=o, rot=M, group=group, k=1.1))
-    # rinforzo sulle nocche (dorso)
+    # reinforcement on the knuckles (back)
     s.append(G(lambda p: sd_round_box(p, (3.6, 0.5, 1.0), 0.45), GLOVE_PAD, 0.18, 10,
                pos=W((0, 1.45, 3.6)), rot=M, group=group, k=0.4))
-    # quattro dita (indice verso il pollice)
+    # four fingers (index towards the thumb)
     fingers = [(-2.9, 4.6, 0.97), (-0.95, 4.9, 1.0), (0.95, 4.7, 0.95), (2.8, 4.1, 0.85)]
     for i, (fx, fz, scale) in enumerate(fingers):
         fx *= sx
@@ -219,19 +219,19 @@ def hand(s, group, M, origin, curl=1.0, thumb='wrap', left=False, fist=0.0, spre
                       [(1.0, 0.92), (0.92, 0.85), (0.85, 0.78)])
         for (a, b, r0, r1) in segs:
             cap_world(a, b, r0 * scale, r1 * scale, glove)
-    # pollice: parte dal lato indice, alla base del palmo
+    # thumb: starts from the index side, at the base of the palm
     tx = -4.0 * sx
     if thumb == 'wrap':
         segs = _chain((tx, -0.6, -1.5), (-0.5 * sx, -0.25, 1.0), (0, 1, 0), [3.6, 2.8, 2.2],
                       [math.radians(a) * sx for a in (25, 30, 25)], [(1.3, 1.15), (1.15, 1.0), (1.0, 0.9)])
-    else:  # pollice disteso lungo l'arma
+    else:  # thumb stretched along the weapon
         segs = _chain((tx, 0.3, -1.0), (-0.15 * sx, 0.25, 1.0), (0, 1, 0), [3.8, 3.0, 2.4],
                       [math.radians(a) * sx for a in (8, 6, 4)], [(1.3, 1.15), (1.15, 1.0), (1.0, 0.9)])
     for (a, b, r0, r1) in segs:
         cap_world(a, b, r0, r1, glove)
-    # polso
+    # wrist
     cap_world((0, 0, -3.5), (0, 0, -8.0), 3.1, 2.9, GLOVE_D)
-    # manica: polsino + avambraccio (gruppo a parte, bordo netto)
+    # sleeve: cuff + forearm (separate group, sharp edge)
     fa = normalize(np.array(forearm, float))
     w0 = W((0, 0, -8.5))
     dirw = M @ fa if forearm_world is None else normalize(np.array(forearm_world, float))
@@ -240,7 +240,7 @@ def hand(s, group, M, origin, curl=1.0, thumb='wrap', left=False, fist=0.0, spre
     a0, a1 = c1, c1 + dirw * forearm_len
     s.append(G(lambda p, a=a0, b=a1: sd_tapered_capsule(p, a, b, 3.9, 5.2), SLEEVE, 0.08, 6,
                group=group + '_sleeve', k=0.6))
-    # pieghe della manica
+    # folds of the sleeve
     for k in range(3):
         q = a0 + dirw * (6 + k * 7)
         s.append(G(lambda p, q=q: np.linalg.norm(p - q, axis=-1) - 4.3 - 0.3 * k, SLEEVE, 0.08, 6,
@@ -248,7 +248,7 @@ def hand(s, group, M, origin, curl=1.0, thumb='wrap', left=False, fist=0.0, spre
 
 
 def look_at_matrix(fwd, up_hint):
-    """Matrice le cui colonne sono gli assi locali x, y, z nello spazio occhio."""
+    """Matrix whose columns are the local x, y, z axes in eye space."""
     z = normalize(np.array(fwd, float))
     x = normalize(np.cross(np.array(up_hint, float), z))
     y = np.cross(z, x)
@@ -256,7 +256,7 @@ def look_at_matrix(fwd, up_hint):
 
 
 # ----------------------------------------------------------------------------------
-# Conversione alla palette del gioco in spazio Lab (percettivo) + contorno + salvataggio
+# Conversion to the game palette in Lab space (perceptual) + outline + saving
 # ----------------------------------------------------------------------------------
 def _lab(rgb):
     c = np.asarray(rgb, float) / 255.0
@@ -285,9 +285,9 @@ RAMPS = {'skin': list(range(208, 224)), 'slate': list(range(224, 240)), 'grey': 
 
 
 def _ramp_for(base):
-    """Sceglie la scala di colori della palette adatta al materiale (colore base 0..1)."""
+    """Chooses the palette colour ramp suited to the material (base colour 0..1)."""
     if base[0] < 0:
-        return None                      # emissivo: palette libera
+        return None                      # emissive: free palette
     r, g, b = base * 255
     mx, mn = max(r, g, b), min(r, g, b)
     if mx - mn < 22:
@@ -326,7 +326,7 @@ def quantize(rgb01, alpha, thr=0.45, dither=3.0, exclude=(), base=None):
             d[sel] += mask[None]
     idx = np.array(usable)[np.argmin(d, axis=1)].reshape(h, w)
     idx[alpha < thr] = 0
-    # contorno scuro sui bordi esterni
+    # dark outline on the outer edges
     black = usable[int(np.argmin(np.abs(plab[:, 0] - 4)))]
     opaque = idx != 0
     edge = np.zeros_like(opaque)

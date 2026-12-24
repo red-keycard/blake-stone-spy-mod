@@ -1,4 +1,4 @@
-"""Battute delle guardie (TTS Kokoro, voci 'cattive')."""
+"""Lines of the guards (Kokoro TTS, 'nasty' voices)."""
 import os, subprocess, sys
 import numpy as np
 from kokoro_onnx import Kokoro

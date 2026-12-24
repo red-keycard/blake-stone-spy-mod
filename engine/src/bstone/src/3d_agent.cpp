@@ -308,11 +308,12 @@ statetype s_player = {0, 0, 0, &T_Player, nullptr, nullptr};
 statetype s_attack = {0, 0, 0, &T_Attack, nullptr, nullptr};
 
 atkinf_t attackinfo[7][14] = {
-	{{2, 0, 1}, {2, 2, 2}, {2, 0, 3}, {2, -1, 4}}, // Auto charge [mod] quasi a ripetizione (era 6,6,6,6)
-	{{6, 0, 1}, {6, 1, 2}, {6, 0, 3}, {6, -1, 4}}, // Pistol
-	{{6, 0, 1}, {6, 1, 2}, {5, 3, 3}, {5, -1, 4}}, // Pulse
-	{{6, 0, 1}, {6, 1, 2}, {3, 4, 3}, {3, -1, 4}}, // ION
-	{{6, 0, 1}, {6, 5, 2}, {6, 6, 3}, {6, -1, 4}},
+	{{2, 0, 1}, {2, 2, 2}, {2, 0, 3}, {2, -1, 4}}, // Auto charge [mod] almost automatic (was 6,6,6,6)
+	// [mod] faster fire for levels with many enemies (in 1993 every step took 6 tics)
+	{{3, 0, 1}, {5, 1, 2}, {4, 0, 3}, {4, -1, 4}}, // Pistol: heavy calibre, about 4 shots per second (was 2.9)
+	{{3, 0, 1}, {4, 1, 2}, {3, 3, 3}, {3, -1, 4}}, // Pulse: 10 (erano 6,4)
+	{{3, 0, 1}, {4, 1, 2}, {2, 4, 3}, {2, -1, 4}}, // ION: 11,7 (erano 7,8)
+	{{4, 0, 1}, {4, 5, 2}, {4, 6, 3}, {4, -1, 4}}, // PDU: 8,8 (erano 5,8)
 	{{6, 0, 1}, {6, 9, 2}, {6, 10, 3}, {6, -1, 4}},
 	{{5, 7, 0}, {5, 8, 0}, {2, -2, 0}, {0, 0, 0}},
 };
@@ -1014,7 +1015,7 @@ void TakeDamage(
 
 	if (!gp_hide_attacker_info())
 	{
-		if (attacker && attacker->obclass != blakeobj) // [mod] le creature della mod non hanno un messaggio
+		if (attacker && attacker->obclass != blakeobj) // [mod] the mod creatures have no message
 		{
 			if ((LastMsgType == MT_ATTACK) && (LastInfoAttacker == attacker->obclass))
 			{
@@ -1047,7 +1048,7 @@ void TakeDamage(
 		points >>= 2;
 	}
 
-	points = static_cast<std::int16_t>(bstone_mod::scale_incoming_damage(points)); // [mod] corazza
+	points = static_cast<std::int16_t>(bstone_mod::scale_incoming_damage(points)); // [mod] armour
 	gamestate.health -= points;
 	bstone_mod::on_player_damaged(); // [mod]
 
@@ -1186,7 +1187,7 @@ void GivePoints(
 	std::int32_t points,
 	bool add_to_stats)
 {
-	bstone_mod::on_points_given(static_cast<int>(points)); // [mod] crediti per il negozio
+	bstone_mod::on_points_given(static_cast<int>(points)); // [mod] credits for the shop
 
 	// Add score to statistics.
 	//
@@ -1337,7 +1338,7 @@ void DrawWeaponPic()
 void GiveWeapon(
 	int weapon)
 {
-	if (!bstone_mod::on_weapon_given(weapon)) // [mod] caricatore pieno dell'arma raccolta
+	if (!bstone_mod::on_weapon_given(weapon)) // [mod] full magazine for the collected weapon
 	{
 		GiveAmmo(6);
 	}
@@ -1638,7 +1639,7 @@ void DrawLedStrip(
 void GiveAmmo(
 	std::int16_t ammo)
 {
-	// [mod] munizioni per arma: le gestisce il mod (riserva dell'arma impugnata)
+	// [mod] ammo per weapon: handled by the mod (reserve of the weapon in hand)
 	if (bstone_mod::redirect_give_ammo(ammo))
 	{
 		DrawAmmo(false);
@@ -1739,7 +1740,7 @@ void ComputeAvailWeapons()
 	//
 
 	gamestate.useable_weapons &= gamestate.weapons;
-	bstone_mod::adjust_avail_weapons(); // [mod] caricatore + riserva di ogni arma
+	bstone_mod::adjust_avail_weapons(); // [mod] magazine + reserve of every weapon
 }
 
 void TakePlasmaDetonator(
@@ -2503,7 +2504,7 @@ void GetBonus(
 
 		GiveKey(static_cast<std::int16_t>(keynum));
 		sd_play_player_item_sound(GETKEYSND);
-		bstone_mod::on_key_picked(keynum); // [mod] commento di Blake
+		bstone_mod::on_key_picked(keynum); // [mod] comment by Blake
 		travel_table_[check->tilex][check->tiley] &= ~TT_KEYS;
 		break;
 	}
@@ -2558,7 +2559,7 @@ void GetBonus(
 
 	case bo_clip:
 	{
-		// [mod] caricatore dell'arma indicata dallo sprite
+		// [mod] magazine of the weapon shown by the sprite
 		const auto mod_result = bstone_mod::on_ammo_pickup(check->shapenum, false);
 
 		if (mod_result == 0)
@@ -2585,7 +2586,7 @@ void GetBonus(
 	{
 		std::uint8_t ammo;
 
-		// [mod] mezzo caricatore (di solito lasciato da un nemico)
+		// [mod] half a magazine (usually dropped by an enemy)
 		const auto mod_result = bstone_mod::on_ammo_pickup(check->shapenum, true);
 
 		if (mod_result == 0)
@@ -3100,9 +3101,9 @@ void select_floor()
 {
 	is_select_floor = false;
 
-	// [mod] dal Piano 0 l'ascensore porta solo al Piano 1. La Red card serve
-	// per l'ingresso dello STAR (e viene consumata li'), l'atrio e' raggiungibile
-	// solo da quella porta, quindi qui non va richiesta di nuovo.
+	// [mod] from Floor 0 the elevator only goes to Floor 1. The Red card is needed
+	// for the STAR entrance (and is used up there), and the lobby can be reached
+	// only through that door, so it must not be asked for again here.
 	if (bstone_mod::mod_level_has_elevator_shortcut())
 	{
 		playstate = ex_completed;
@@ -3663,7 +3664,7 @@ bool Interrogate(
 
 		DisplayInfoMsg(msg.c_str(), MP_INTERROGATE, DISPLAY_MSG_STD_TIME * 2, MT_GENERAL);
 
-		// [mod] voce registrata al posto del bip, se c'e'
+		// [mod] recorded voice instead of the beep, if present'
 		if (!bstone_mod::play_voice(msgptr))
 		{
 			sd_play_player_interrogation_sound(INTERROGATESND);
@@ -5000,7 +5001,10 @@ void GunAttack(
 
 	case wp_pistol:
 		skip = true;
-		sd_play_player_weapon_sound(ATKCHARGEDSND);
+		if (!bstone_mod::play_heavy_pistol_shot()) // [mod] its own sound, from a large calibre pistol
+		{
+			sd_play_player_weapon_sound(ATKCHARGEDSND);
+		}
 		break;
 
 	case wp_burst_rifle:
@@ -5105,7 +5109,7 @@ void GunAttack(
 
 		if (closest == old_closest)
 		{
-			bstone_mod::on_shot_missed(); // [mod] impatto sul muro
+			bstone_mod::on_shot_missed(); // [mod] impact on the wall
 			return; // no more targets, all missed
 		}
 
@@ -5150,10 +5154,10 @@ void GunAttack(
 	}
 	else
 	{
-		if ((US_RndT() / 12) < dist)
+		if ((US_RndT() / 12) < (gamestate.weapon == wp_pistol ? dist / 2 : dist)) // [mod] the heavy pistol is accurate at long range
 		{
 			// missed
-			bstone_mod::on_shot_missed(); // [mod] impatto sul muro
+			bstone_mod::on_shot_missed(); // [mod] impact on the wall
 			return;
 		}
 
@@ -5166,7 +5170,7 @@ void GunAttack(
 		(closest->flags & FL_ATTACKMODE) != 0,
 		damage);
 
-	bstone_mod::on_player_shot_hit(closest->x, closest->y); // [mod] la scia si ferma sul bersaglio
+	bstone_mod::on_player_shot_hit(closest->x, closest->y); // [mod] the tracer stops at the target
 	DamageActor(closest, static_cast<std::uint16_t>(damage), player);
 }
 
@@ -5362,7 +5366,7 @@ void T_Attack(
 		case -1:
 			ob->state = &s_player;
 
-			// [mod] caricatore vuoto ma colpi di riserva: ricarica invece di cambiare arma
+			// [mod] empty magazine but shots in reserve: reload instead of changing weapon
 			if (!gamestate.ammo && gamestate.weapon != wp_autocharge && bstone_mod::on_mag_empty())
 			{
 				gamestate.attackframe = gamestate.weaponframe = 0;
@@ -5460,7 +5464,7 @@ void T_Attack(
 				break;
 			}
 			GunAttack(ob);
-			gamestate.weapon_wait = 8; // [mod] ricarica rapida (originale AUTOCHARGE_WAIT = 50)
+			gamestate.weapon_wait = 3; // [mod] quick recharge (original AUTOCHARGE_WAIT = 50)
 			if (!assets_info.is_ps())
 			{
 				DrawWeapon();
@@ -5486,7 +5490,7 @@ void T_Attack(
 					gamestate.attackframe -= 2;
 				}
 			}
-			else if (gamestate.ammo == 0)
+			else if (gamestate.ammo == 0 && !::bstone_mod::uses_magazines()) // [mod] empty magazine: reload, it is not a malfunction
 			{
 				DISPLAY_TIMED_MSG(WeaponMalfunction, MP_WEAPON_MALFUNCTION, MT_MALFUNCTION);
 			}
@@ -5507,7 +5511,7 @@ void T_Attack(
 				}
 				if (!godmode)
 				{
-					// [mod] il caricatore della PDU conta i colpi (3), non l'energia dell'originale
+					// [mod] the PDU magazine counts shots (3), not the energy of the original
 					const auto shot_cost = ::bstone_mod::uses_magazines() ? 1 : GRENADE_ENERGY_USE;
 
 					if (gamestate.ammo >= shot_cost)
@@ -5528,11 +5532,12 @@ void T_Attack(
 
 						if (::bstone_mod::uses_magazines())
 						{
-							break; // caricatore vuoto: niente sparo
+							break; // empty magazine: no shot
 						}
 					}
 				}
 
+				bstone_mod::on_plasma_shot(); // [mod] muzzle flash
 				sd_play_player_weapon_sound(ATKGRENADESND);
 				SpawnProjectile(ob, grenadeobj);
 				MakeAlertNoise(ob);
@@ -5644,8 +5649,8 @@ void T_Player(
 	}
 
 	// [mod] knife/crossbow handle their own attacks
-	// [mod] la pistola silenziata spara a ripetizione tenendo premuto il grilletto
-	if (buttonstate[bt_attack] && (!buttonheld[bt_attack] || gamestate.weapon == wp_autocharge) && !bstone_mod::is_mod_weapon_active())
+	// [mod] every weapon repeats while the trigger is held, and resumes by itself after reloading
+	if (buttonstate[bt_attack] && (!buttonheld[bt_attack] || gamestate.weapon == wp_autocharge || (bstone_mod::uses_magazines() && gamestate.ammo > 0)) && !bstone_mod::is_mod_weapon_active())
 	{
 		Cmd_Fire();
 	}

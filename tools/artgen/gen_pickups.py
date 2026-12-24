@@ -1,4 +1,4 @@
-"""Caricatori da raccogliere nei livelli (sprite 927-934, 64x64 nel formato del gioco)."""
+"""Magazines to collect in the levels (sprites 927-934, 64x64 in the game format)."""
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import paths  # noqa: E401,E402
 import math
 import os
@@ -70,37 +70,37 @@ def mag_box(s, x, z, ang, h=3.2, col=DARK, strip=None):
 
 def item(kind):
     s = []
-    if kind == 0:      # SFP: due caricatori da pistola
+    if kind == 0:      # SFP: two pistol magazines
         mag_box(s, -0.9, 0.2, 0.3, h=2.4)
         mag_box(s, 0.9, -0.3, -0.2, h=2.4, col=MID)
-    elif kind == 1:    # fucile: due caricatori lunghi con striscia ciano
+    elif kind == 1:    # rifle: two long magazines with a cyan strip
         mag_box(s, -1.0, 0.0, 0.2, h=4.0, strip=CYAN)
         mag_box(s, 1.0, 0.4, -0.3, h=4.0, strip=CYAN)
-    elif kind == 2:    # cella ionica
+    elif kind == 2:    # ion cell
         s.append(Shape(lambda p: sd_cyl_z(p @ rot_x(math.pi / 2).T, 1.3, 0.0, 4.2), MID, 0.5, 30))
         for y in (0.9, 2.1, 3.3):
             s.append(Shape(lambda p, y=y: sd_cyl_z(p @ rot_x(math.pi / 2).T, 1.36, y, y + 0.5), CYAN, emissive=True))
         s.append(Shape(lambda p: sd_cyl_z(p @ rot_x(math.pi / 2).T, 0.7, 4.1, 4.6), LIGHT, 0.6, 40))
-    elif kind == 3:    # bombola di plasma
+    elif kind == 3:    # plasma bottle
         s.append(Shape(lambda p: sd_cyl_z(p @ rot_x(math.pi / 2).T, 1.6, 0.0, 3.8), (60, 64, 74), 0.5, 30))
         s.append(Shape(lambda p: sd_cyl_z(p @ rot_x(math.pi / 2).T, 1.65, 1.3, 2.4), ORANGE, emissive=True))
         s.append(Shape(sph(1.2), (90, 94, 104), 0.5, 30, pos=(0, 3.9, 0)))
-    elif kind == 4:    # scatola di cartucce
+    elif kind == 4:    # box of cartridges
         s.append(Shape(box((2.2, 1.1, 1.4), 0.1), RED, 0.25, 12, pos=(0, 1.1, 0)))
         s.append(Shape(box((2.0, 0.15, 1.2), 0.05), (230, 220, 200), 0.2, pos=(0, 2.25, 0)))
         for i in range(4):
             s.append(Shape(lambda p: sd_cyl_z(p @ rot_x(math.pi / 2).T, 0.42, 0.0, 1.6), RED, 0.4, 20, pos=(-1.4 + i * 0.95, 2.2, -0.1)))
             s.append(Shape(lambda p: sd_cyl_z(p @ rot_x(math.pi / 2).T, 0.45, 0.0, 0.4), BRASS, 0.8, 40, pos=(-1.4 + i * 0.95, 2.1, -0.1)))
-    elif kind == 5:    # cella del fucile a rotaia
+    elif kind == 5:    # rail gun cell
         s.append(Shape(box((0.9, 0.9, 2.2), 0.3), (50, 54, 64), 0.5, 30, pos=(0, 0.9, 0), rot=rot_y(0.5)))
         s.append(Shape(box((0.95, 0.5, 1.6), 0.1), (200, 250, 255), emissive=True, pos=(0, 1.2, 0), rot=rot_y(0.5)))
-    elif kind == 6:    # dardi della balestra
+    elif kind == 6:    # crossbow bolts
         for i, a in enumerate((-0.25, 0.0, 0.25)):
             R = rot_y(a)
             s.append(Shape(lambda p: sd_capsule(p, (0, 0, -2.8), (0, 0, 2.4), 0.16), LIGHT, 0.7, 40, pos=(-0.6 + i * 0.6, 0.25 + i * 0.05, 0), rot=R))
             s.append(Shape(box((0.03, 0.3, 0.6), 0.02), RED, 0.2, pos=(-0.6 + i * 0.6, 0.45, -2.4), rot=R))
             s.append(Shape(lambda p: sd_cyl_z(p, 0.25, 2.4, 3.0), (120, 124, 134), 0.8, 40, pos=(-0.6 + i * 0.6, 0.25, 0), rot=R))
-    else:              # due granate
+    else:              # two grenades
         for x, z in ((-1.1, 0.2), (1.1, -0.2)):
             s.append(Shape(sph(1.15), (50, 54, 60), 0.5, 30, pos=(x, 1.15, z)))
             s.append(Shape(lambda p: sd_cyl_z(p @ rot_x(math.pi / 2).T, 1.2, -0.15, 0.15), CYAN, emissive=True, pos=(x, 1.15, z)))
@@ -115,7 +115,7 @@ if __name__ == '__main__':
         rgb, a = render(item(k), 64, 64, (0, 19.0, -36.0), (0, 1.6, 0), fov_deg=34, light=(-0.5, 0.8, -0.4), ss=4)
         rgb = np.clip(rgb, 0, 1)
         idx = quantize(rgb, a, dither=2.0)
-        # appoggia l'oggetto sul pavimento dello sprite (ultima riga)
+        # rests the object on the floor of the sprite (last row)
         rows = np.nonzero((idx > 0).any(axis=1))[0]
         shift = 63 - rows.max()
         idx = np.roll(idx, shift, axis=0)

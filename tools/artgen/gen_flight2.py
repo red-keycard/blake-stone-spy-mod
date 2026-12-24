@@ -1,10 +1,10 @@
-"""Grafica per i viaggi tra le missioni 3-6."""
+"""Artwork for the trips between missions 3-6."""
 import math, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 OUT = sys.argv[1]
 sys.argv = ['x', OUT]
-import gen_flight as gf     # riusa quant/save/outline (rigenera anche la grafica del primo volo, uguale)
+import gen_flight as gf     # reuses quant/save/outline (also regenerates the same artwork of the first flight)
 from sdf_render import Shape, render, rot_x, rot_y, rot_z, sd_round_box, sd_capsule, sd_cyl_z
 rng = np.random.default_rng(12)
 
@@ -20,13 +20,13 @@ def sky(w=640, h=200):
     top = np.array([12, 14, 40]); mid = np.array([70, 40, 80]); hor = np.array([210, 110, 60])
     c = np.where(yy < 0.6, top + (mid - top) * (yy / 0.6), mid + (hor - mid) * ((yy - 0.6) / 0.25))
     img = np.repeat(c[:, None, :], w, axis=1).astype(float)
-    # nuvole stratificate, allungate in orizzontale e tileable
+    # layered clouds, stretched horizontally and tileable
     for k, amp in ((6, 1.0), (14, 0.5)):
         g = rng.random((6, k)); g = np.concatenate([g, g[:, :1]], axis=1)
         n = np.array(Image.fromarray((g * 255).astype(np.uint8)).resize((w + w // k, h), Image.BICUBIC))[:, :w] / 255
         m = np.clip(n - 0.6, 0, 1) * amp * np.clip(1 - np.abs(yy - 0.45) * 2.2, 0, 1)
         img = img * (1 - m[..., None] * 0.9) + m[..., None] * 0.9 * np.array([40, 30, 60])
-    # skyline con finestre accese
+    # skyline with lit windows
     x = 0
     while x < w:
         bw = int(rng.integers(10, 34)); bh = int(rng.integers(12, 46))
@@ -37,7 +37,7 @@ def sky(w=640, h=200):
                 if rng.random() < 0.35:
                     img[wy, wx] = (255, 210, 120) if rng.random() < 0.8 else (170, 220, 255)
         x += bw + int(rng.integers(0, 4))
-    for _ in range(140):                           # stelle in alto
+    for _ in range(140):                           # stars at the top
         sx, sy = rng.integers(0, w), rng.integers(0, int(h * 0.3))
         img[sy, sx] = (220, 220, 240)
     return gf.quant(np.clip(dither(img), 0, 255))
@@ -47,11 +47,11 @@ def tunnel(w=640, h=200):
     yy = np.arange(h)[:, None]
     shade = 1 - np.abs(yy - h * 0.42) / (h * 0.6)
     img *= np.clip(shade, 0.3, 1)[..., None] * 2
-    for x0 in range(0, w, 40):                       # costoloni del tunnel
+    for x0 in range(0, w, 40):                       # tunnel ribs
         img[:, x0:x0 + 4] = np.array([30, 30, 36])
-        img[int(h * 0.15):int(h * 0.18), x0 + 8:x0 + 30] = np.array([255, 190, 80])    # luci
+        img[int(h * 0.15):int(h * 0.18), x0 + 8:x0 + 30] = np.array([255, 190, 80])    # lights
         img[int(h * 0.8):int(h * 0.82), x0 + 12:x0 + 26] = np.array([120, 60, 30])
-    img[int(h * 0.62):int(h * 0.64), :] = np.array([90, 90, 100])                         # binario
+    img[int(h * 0.62):int(h * 0.64), :] = np.array([90, 90, 100])                         # track
     return gf.quant(np.clip(dither(img, 8), 0, 255))
 
 def render_obj(shapes, w, h, cam, look, fov):
@@ -62,7 +62,7 @@ MET, MET2, GLOW, RED = (130, 134, 146), (80, 82, 94), (255, 210, 120), (255, 60,
 
 def shaft():
     s = []
-    s.append(Shape(lambda p: sd_cyl_z(p @ rot_x(math.pi / 2).T, 6.0, -0.5, 0.5), (70, 64, 60), 0.2, 10))       # piazzale
+    s.append(Shape(lambda p: sd_cyl_z(p @ rot_x(math.pi / 2).T, 6.0, -0.5, 0.5), (70, 64, 60), 0.2, 10))       # yard
     s.append(Shape(lambda p: sd_cyl_z(p @ rot_x(math.pi / 2).T, 3.0, -0.6, 0.7), (10, 10, 14), 0.1, pos=(0, 0.1, 0)))
     s.append(Shape(lambda p: sd_cyl_z(p @ rot_x(math.pi / 2).T, 3.4, -0.2, 0.9), MET, 0.5, 20, pos=(0, 0, 0)))
     s.append(Shape(lambda p: sd_cyl_z(p @ rot_x(math.pi / 2).T, 3.0, -0.3, 1.2), (10, 10, 14), 0.1, pos=(0, 0, 0)))
@@ -78,12 +78,12 @@ def shaft():
 def station():
     s = []
     s.append(Shape(box((6.0, 3.6, 1.0), 0.2), MET2, 0.4, 20))
-    s.append(Shape(box((3.0, 2.4, 1.2), 0.3), (250, 230, 180), emissive=True, pos=(0, -0.8, -0.1)))     # bocca illuminata
+    s.append(Shape(box((3.0, 2.4, 1.2), 0.3), (250, 230, 180), emissive=True, pos=(0, -0.8, -0.1)))     # lit mouth
     s.append(Shape(box((6.2, 0.3, 1.2), 0.05), (255, 190, 80), emissive=True, pos=(0, 3.3, -0.1)))
     for x in (-4.5, 4.5):
         s.append(Shape(box((0.8, 3.0, 1.3), 0.1), MET, 0.5, 30, pos=(x, -0.4, -0.2)))
         s.append(Shape(box((0.3, 0.3, 0.2), 0.05), RED, emissive=True, pos=(x, 2.2, -1.3)))
-    s.append(Shape(box((2.6, 0.5, 0.2), 0.05), (40, 140, 200), emissive=True, pos=(0, 2.4, -1.1)))           # insegna
+    s.append(Shape(box((2.6, 0.5, 0.2), 0.05), (40, 140, 200), emissive=True, pos=(0, 2.4, -1.1)))           # sign
     return render_obj(s, 220, 120, (0, 0, -20), (0, 0, 0), 40)
 
 def habitat():

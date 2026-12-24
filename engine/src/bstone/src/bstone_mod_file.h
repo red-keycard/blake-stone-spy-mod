@@ -1,5 +1,5 @@
 /*
-[mod] Apertura dei file con percorsi UTF-8, anche su Windows (nomi utente con lettere accentate).
+[mod] Opens files with UTF-8 paths, on Windows too (user names with accented letters).
 SPDX-License-Identifier: GPL-2.0-or-later
 */
 

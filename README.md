@@ -23,6 +23,7 @@ Checksums: [SHA256SUMS.txt](docs/download/SHA256SUMS.txt).
 - A new opening level for every mission: city street, docking bay, abandoned station, freight yard, cargo ship, satellite hull.
 - The hangar mission, where you steal a ship, and Villa Goldfire, the final chapter.
 - Stealth: patrols, cameras, alarms, informants and traitors.
+- Faster weapons with muzzle flashes, and a heavy pistol with strong recoil.
 - Choose the mission and the floor from the menu. To open every floor: OPTIONS > EXTRAS > ALL FLOORS UNLOCKED.
 - The original floors keep their 1993 maps, enemies and secrets.
 
@@ -38,7 +39,7 @@ bash scripts/setup-pc.sh   # Ubuntu packages, once
 bash scripts/build.sh      # result in build/play
 ```
 
-Installers: `installer/make-packages.sh LINUX_INSTALL_DIR WINDOWS_INSTALL_DIR OUTPUT_DIR` (the Windows build uses MinGW-w64, the installer NSIS). Technical notes, in Italian: `notes/`.
+Installers: `installer/make-packages.sh LINUX_INSTALL_DIR WINDOWS_INSTALL_DIR OUTPUT_DIR` (the Windows build uses MinGW-w64, the installer NSIS). Technical notes: `notes/`.
 
 | Folder | Content |
 |---|---|

@@ -1,12 +1,12 @@
-"""Asset della sala di controllo della metro (compito 025).
+"""Assets of the metro control room.
 
 Produce:
-  sprites/sprite_956.vsp  monitor da tavolo 64x64 (schermo verde-blu, scrivania scura)
+  sprites/sprite_956.vsp  64x64 desk monitor (teal screen, dark desk)
 
-Nel piano gli sprite della mod si richiamano con il codice mappa 600 + (id - 900):
-lo sprite 956 diventa quindi l'oggetto 656 delle mappe (notes/MAPPE.md).
+On a floor the mod sprites are placed with map code 600 + (id - 900):
+so sprite 956 becomes object 656 of the maps (notes/MAPS.md).
 
-Uso: python3 tools/artgen/gen_control_room.py
+Usage: python3 tools/artgen/gen_control_room.py
 """
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import paths  # noqa: E401,E402
 import os
@@ -18,11 +18,11 @@ from PIL import Image, ImageDraw
 from sdf2 import quantize
 
 OUT = paths.MOD
-MONITOR_SPRITE_ID = 956  # il 955 e' il topo (gen_metro_ambient.py)
+MONITOR_SPRITE_ID = 956  # 955 is the rat (gen_metro_ambient.py)
 
 
 def monitor_sprite():
-    """Monitor: schermo verde-blu con righe di testo, mobile grigio, scrivania scura e tastiera."""
+    """Monitor: teal screen with lines of text, grey case, dark desk and keyboard."""
     size = 64
     rgba = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(rgba)
@@ -33,35 +33,35 @@ def monitor_sprite():
     case_light = (94, 98, 106, 255)
     case_dark = (32, 34, 38, 255)
 
-    # --- scrivania: piano chiaro, fiancata scura
+    # --- desk: light top, dark side
     draw.rectangle([2, 53, 61, 58], fill=wood)
     draw.rectangle([2, 53, 61, 54], fill=wood_light)
     draw.rectangle([2, 59, 61, 63], fill=wood_dark)
 
-    # --- tastiera sul piano
+    # --- keyboard on the top
     draw.rectangle([17, 48, 46, 52], fill=case_dark)
     for row, y in enumerate((49, 51)):
         for x in range(19, 45, 3):
             draw.rectangle([x, y, x + 1, y], fill=case_light)
 
-    # --- piedistallo del monitor
+    # --- monitor stand
     draw.rectangle([29, 40, 34, 46], fill=case_dark)
     draw.rectangle([24, 45, 39, 47], fill=case)
 
-    # --- mobile del monitor
+    # --- monitor case
     draw.rectangle([11, 5, 52, 42], fill=case)
     draw.rectangle([11, 5, 52, 6], fill=case_light)
     draw.rectangle([11, 5, 12, 42], fill=case_light)
     draw.rectangle([11, 41, 52, 42], fill=case_dark)
     draw.rectangle([51, 5, 52, 42], fill=case_dark)
 
-    # --- schermo: verde-blu, piu' chiaro in alto
-    # (tutti i colori sono opachi: quantize() rende trasparente cio' che ha alpha bassa,
-    #  quindi le righe di scansione sono ricalcolate piu' scure invece di essere sovrapposte)
+    # --- screen: teal, lighter at the top
+    # (all colours are opaque: quantize() makes anything with low alpha transparent,
+    #  so the scan lines are recomputed darker instead of being overlaid)
     screen = [15, 9, 48, 37]
     for y in range(screen[1], screen[3] + 1):
         t = (y - screen[1]) / max(1, screen[3] - screen[1])
-        # dal verde-blu del fosforo (56,150,132) a un fondo scuro (10,34,32)
+        # from phosphor teal (56,150,132) to a dark background (10,34,32)
         r = int(56 - 46 * t)
         g = int(150 - 116 * t)
         b = int(132 - 100 * t)
@@ -69,22 +69,22 @@ def monitor_sprite():
             r, g, b = int(r * 0.62), int(g * 0.62), int(b * 0.62)
         draw.rectangle([screen[0], y, screen[2], y], fill=(r, g, b, 255))
 
-    # righe di "testo" sul fosforo
+    # lines of "text" on the phosphor
     text = (150, 245, 210, 255)
     for i, (y, x1) in enumerate(((12, 44), (15, 38), (18, 41), (21, 34), (24, 44), (27, 30))):
         draw.rectangle([18, y, x1, y + 1], fill=text)
         draw.rectangle([18 + (i * 5) % 9, y + 2, 20 + (i * 5) % 9, y + 2], fill=(96, 190, 160, 255))
-    # grafico in basso: barre del fosforo
+    # chart at the bottom: phosphor bars
     for i, h in enumerate((2, 4, 3, 6, 5, 7, 4, 6, 3, 5)):
         x = 18 + i * 3
         draw.rectangle([x, 35 - h, x + 1, 35], fill=(120, 230, 190, 255))
 
-    # riflesso sul vetro: due brevi strisce chiare in alto a sinistra (opache)
+    # reflection on the glass: two short light strips at the top left (opaque)
     for i, (x0, y0) in enumerate(((17, 11), (18, 13))):
         draw.rectangle([x0, y0, x0 + 7 - i * 2, y0 + 1], fill=(120, 210, 186, 255))
-    # cornice interna del vetro
+    # inner frame of the glass
     draw.rectangle(screen, outline=case_dark)
-    # lucetta di accensione
+    # power light
     draw.rectangle([46, 39, 47, 40], fill=(120, 240, 140, 255))
 
     rgb01 = np.asarray(rgba.convert("RGB"), dtype=np.float64) / 255.0
@@ -93,7 +93,7 @@ def monitor_sprite():
 
 
 def save_sprite(sprite_id, idx):
-    """Stesso formato colonna per colonna degli altri sprite (vedi gen_pickups.py)."""
+    """Same column by column format as the other sprites (see gen_pickups.py)."""
     cols = [x for x in range(64) if (idx[:, x] > 0).any()]
     left, right = cols[0], cols[-1]
     ncols = right - left + 1
@@ -128,4 +128,4 @@ def save_sprite(sprite_id, idx):
 
 if __name__ == "__main__":
     save_sprite(MONITOR_SPRITE_ID, monitor_sprite())
-    print("SALA DI CONTROLLO OK")
+    print("CONTROL ROOM OK")

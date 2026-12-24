@@ -1,12 +1,12 @@
 #!/bin/bash
-# Funzioni per le prove automatiche: schermo virtuale, avvio del gioco, tasti, screenshot.
-# Si include con: source "$(dirname "$0")/common.sh"
+# Functions for the automatic tests: virtual screen, game start, keys, screenshots.
+# Include it with: source "$(dirname "$0")/common.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../config.sh"
 export DISPLAY="$TEST_DISPLAY"
 GAME_LOG="$OUT_DIR/game.log"
 
 for tool in Xvfb xdotool import; do
-	command -v "$tool" > /dev/null || die "manca $tool: lancia scripts/setup-pc.sh"
+	command -v "$tool" > /dev/null || die "$tool is missing: run scripts/setup-pc.sh"
 done
 
 stop_game() {
@@ -14,7 +14,7 @@ stop_game() {
 	sleep 0.5
 }
 
-# start_xvfb LARGHEZZA ALTEZZA
+# start_xvfb WIDTH HEIGHT
 start_xvfb() {
 	pkill -9 -f "Xvfb $TEST_DISPLAY" 2> /dev/null || true
 	sleep 0.5
@@ -23,12 +23,12 @@ start_xvfb() {
 	sleep 1.5
 }
 
-# start_game LARGHEZZA ALTEZZA RENDERER [altre opzioni bstone]
-# Le variabili BSTONE_MOD_* esportate prima vengono passate al gioco.
+# start_game WIDTH HEIGHT RENDERER [other bstone options]
+# BSTONE_MOD_* variables exported before are passed to the game.
 start_game() {
 	local w=$1 h=$2 r=$3; shift 3
 	check_data_dir
-	[ -x "$PLAY_DIR/bstone" ] || die "manca il gioco compilato: scripts/build.sh"
+	[ -x "$PLAY_DIR/bstone" ] || die "built game missing: scripts/build.sh"
 	stop_game
 	mkdir -p "$OUT_DIR/profile"
 	(cd "$PLAY_DIR" && BSTONE_MOD_DEBUG="$OUT_DIR/mod-debug.log" setsid ./bstone --data_dir "$BSTONE_DATA_DIR" \
@@ -36,7 +36,7 @@ start_game() {
 		--vid_is_widescreen 1 --no_screens --cheats "$@" > "$GAME_LOG" 2>&1 < /dev/null &)
 }
 
-# key TASTO [secondi_premuto] [ripetizioni]
+# key KEY [seconds_held] [repetitions]
 key() {
 	local win
 	win=$(xdotool search --name BStone 2> /dev/null | head -1)
@@ -46,7 +46,7 @@ key() {
 	done
 }
 
-# shot NOME  -> out/NOME.png
+# shot NAME  -> out/NAME.png
 shot() {
 	import -window root "$OUT_DIR/$1.png"
 	echo "screenshot: out/$1.png"

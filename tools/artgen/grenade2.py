@@ -17,13 +17,13 @@ def grenade(s, c=(0,0,0)):
     s.append(Shape(lambda p: sd_cyl_z(p @ rot_x(math.pi/2).T, 1.5, -0.14, 0.14), CYAN, 0.0, pos=tuple(c), emissive=True))
     s.append(Shape(box((0.42,0.32,0.42),0.08), CHROME, 0.8, 40, pos=tuple(c+[0,1.55,0])))
     s.append(Shape(lambda p: np.linalg.norm(p,axis=-1)-0.18, (255,70,50), 0.0, pos=tuple(c+[0.0,1.95,-0.1]), emissive=True))
-    # leva (spoon) lungo il fianco destro
+    # lever (spoon) along the right side
     s.append(Shape(cap((0.4,1.7,0),(1.25,0.6,-0.2),0.12), CHROME, 0.8, 40, pos=tuple(c)))
 
 def hand(s):
-    # dorso della mano sul lato destro della granata
+    # back of the hand on the right side of the grenade
     s.append(Shape(box((0.55,1.25,1.1),0.55), G, 0.15, 10, pos=(1.75,-1.0,0.2)))
-    # quattro dita che passano DAVANTI alla granata (da destra verso sinistra)
+    # four fingers passing IN FRONT of the grenade (from right to left)
     for i,y in enumerate((-0.05,-0.55,-1.0,-1.38)):
         r=0.36-0.025*i
         zf=-math.sqrt(max(1.45**2-y*y,0.2))-r*0.6
@@ -32,7 +32,7 @@ def hand(s):
         s.append(Shape(cap(a,b,r+0.03), col, 0.2, 12))
         s.append(Shape(cap(b,c,r), col, 0.2, 12))
         s.append(Shape(lambda p: np.linalg.norm(p,axis=-1)-(r*0.95), GL, 0.25, 14, pos=c))
-    # pollice che sale sul fianco sinistro a bloccare la leva
+    # thumb rising on the left side to hold the lever
     s.append(Shape(cap((1.2,-1.6,-0.6),(-0.6,-1.2,-1.2),0.42), GL, 0.15, 10))
     s.append(Shape(cap((-0.6,-1.2,-1.2),(-1.25,-0.2,-0.9),0.38), GL, 0.15, 10))
 
@@ -46,7 +46,7 @@ def scene(held=True, x=0.0, y=0.0, rz=0.0, ry=0.0):
     wrist=np.array([1.9,-1.8,0.2])@R.T+np.array([x,y,0])
     anchor=wrist+np.array([0.0,-14.0,1.0])
     s.append(Shape(cap((0,0,0),tuple(anchor-wrist),1.6), G, 0.12, 8, pos=tuple(wrist)))
-    s.append(Shape(cap((0,0,0),tuple((anchor-wrist)*0.15),1.75), GD, 0.1, 8, pos=tuple(wrist)))  # polsino
+    s.append(Shape(cap((0,0,0),tuple((anchor-wrist)*0.15),1.75), GD, 0.1, 8, pos=tuple(wrist)))  # cuff
     return s
 
 def frame(name, held, x, y, rz, ry):

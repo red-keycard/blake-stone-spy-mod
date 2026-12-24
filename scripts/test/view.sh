@@ -1,7 +1,7 @@
 #!/bin/bash
-# Guarda un livello della mod da un punto preciso, saltando briefing e viaggi.
-# Uso: bash scripts/test/view.sh NOME LIVELLO "x,y,dir" [secondi]     dir: 0 nord, 1 est, 2 sud, 3 ovest
-# Rigenera la mappa con il giocatore in quel punto e alla fine la rimette a posto.
+# Looks at a mod level from a precise point, skipping briefings and trips.
+# Usage: bash scripts/test/view.sh NAME LEVEL "x,y,dir" [seconds]     dir: 0 north, 1 east, 2 south, 3 west
+# Regenerates the map with the player at that point and restores it at the end.
 set -e
 source "$(dirname "$0")/common.sh"
 NAME=$1; LEVEL=$2; POS=$3
@@ -13,7 +13,7 @@ export BSTONE_MOD_AUTOSTART=$((LEVEL / 15)) BSTONE_MOD_START_LEVEL=$LEVEL BSTONE
 [ -z "$NO_GOD" ] && export BSTONE_MOD_GOD=1
 start_game "${W:-1280}" "${H:-720}" "${RENDERER:-gl_2_0}" 2> /dev/null
 for _ in $(seq 1 120); do
-	grep -q "stato del piano" "$GAME_LOG" 2> /dev/null && break
+	grep -q "floor state" "$GAME_LOG" 2> /dev/null && break
 	key Return 0.08
 	sleep 0.3
 done

@@ -40,7 +40,7 @@ extern std::int16_t TEXTSONG;
 
 enum mm_labels
 {
-	// [mod] prima si gioca, poi le opzioni, in fondo le pagine da leggere
+	// [mod] play first, then options, pages to read at the bottom
 	MM_CONTINUE,
 	MM_NEW_MISSION,
 	MM_LOAD_MISSION,

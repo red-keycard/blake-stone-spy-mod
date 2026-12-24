@@ -1,4 +1,4 @@
-"""Particelle: sangue rosso/verde, scintille, fumo (sprite 935-952, 64x64 formato del gioco)."""
+"""Particles: red/green blood, sparks, smoke (sprites 935-952, 64x64 game format)."""
 import math
 import sys
 

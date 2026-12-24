@@ -1,8 +1,8 @@
-"""Armi in prima persona v2: inquadratura da tiratore, canna verso il centro dello schermo,
-mani guantate e avambracci con manica.
+"""First person weapons v2: shooter framing, barrel towards the screen centre,
+gloved hands and forearms with sleeves.
 
-Tutte le coordinate sono nello spazio occhio (cm): x destra, y su, z avanti.
-L'asse delle armi e' x = 0, parallelo allo sguardo: la canna converge al centro.
+All coordinates are in eye space (cm): x right, y up, z forward.
+The weapon axis is x = 0, parallel to the view: the barrel converges to the centre.
 """
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import paths  # noqa: E401,E402
 import math
@@ -43,7 +43,7 @@ def S(fn, color, spec=0.3, shine=24, pos=(0, 0, 0), rot=None, **kw):
 
 
 def MAG(s, shape):
-    """Parte del caricatore: esclusa dagli sprite "senza caricatore" per l'animazione di ricarica."""
+    """Magazine part: left out of the "no magazine" sprites for the reload animation."""
     shape.mag = True
     s.append(shape)
     return shape
@@ -78,7 +78,7 @@ def right_grip(s, gx, gy, gz, **info):
 
 
 def _right_grip_sdf(s, gx, gy, gz):
-    """Mano destra sull'impugnatura a pistola: palmo a destra, dita attorno al davanti."""
+    """Right hand on the pistol grip: palm on the right, fingers around the front."""
     M = look_at_matrix((-0.1, 0.12, 1.0), (1.0, 0.1, -0.25))
     hand(s, 'rh', M, (gx + 2.5, gy, gz - 1.6), curl=1.1, thumb='wrap',
          forearm_world=(0.35, -0.55, -1.0), forearm_len=45)
@@ -92,8 +92,8 @@ def left_support(s, x, y_bottom, z, curl=0.95):
 
 
 def _left_support_sdf(s, x, y_bottom, z, curl=0.95):
-    """Mano sinistra sotto il paramano (y_bottom = fondo del paramano): palmo in su,
-    dita che salgono sul fianco destro, pollice lungo il fianco sinistro."""
+    """Left hand under the handguard (y_bottom = bottom of the handguard): palm up,
+    fingers rising on the right side, thumb along the left side."""
     M = look_at_matrix((1.0, 0.1, 0.3), (0.0, -1.0, 0.05))
     hand(s, 'lh', M, (x - 2.0, y_bottom - 1.6, z), curl=curl, thumb='straight', left=True,
          forearm_world=(-0.42, -0.8, -0.45), forearm_len=50)
@@ -107,7 +107,7 @@ def pistol_support(s, gx, gy, gz):
 
 
 def _pistol_support_sdf(s, gx, gy, gz):
-    """Mano sinistra che avvolge la destra sull'impugnatura (presa a due mani)."""
+    """Left hand wrapping the right one on the grip (two-handed hold)."""
     M = look_at_matrix((0.15, 0.1, 1.0), (-1.0, 0.15, -0.3))
     hand(s, 'lh', M, (gx - 2.7, gy - 1.2, gz - 0.6), curl=1.15, thumb='straight', left=True,
          forearm_world=(-0.4, -0.55, -1.0), forearm_len=45)
@@ -121,44 +121,44 @@ def left_foregrip(s, x, y, z):
 
 
 def _left_foregrip_sdf(s, x, y, z):
-    """Mano sinistra su un'impugnatura anteriore verticale."""
+    """Left hand on a vertical front grip."""
     M = look_at_matrix((0.12, 0.15, 1.0), (-1.0, 0.1, -0.2))
     hand(s, 'lh', M, (x - 2.5, y, z - 1.6), curl=1.1, thumb='straight', left=True,
          forearm_world=(-0.45, -0.6, -0.9), forearm_len=50)
 
 
-# --- armi ------------------------------------------------------------------------------
-Y0 = -9.0   # altezza dell'asse delle armi lunghe sotto l'occhio
+# --- weapons ------------------------------------------------------------------------------
+Y0 = -9.0   # height of the long weapon axis below the eye
 
 
 def rifle(fire=0.0):
     s, y = [], Y0
-    # castello superiore e inferiore
+    # upper and lower receiver
     s.append(S(box((2.4, 1.8, 9.5), 0.5), TEAL_D, 0.35, 30, pos=(0, y + 0.6, 31)))
     s.append(S(box((2.2, 1.6, 8.5), 0.4), POLY, 0.25, 20, pos=(0, y - 2.4, 31)))
     s.append(S(box((2.45, 0.35, 8.0), 0.1), ORANGE, 0.4, 20, pos=(0, y - 0.95, 31)))
-    s.append(S(box((0.4, 0.9, 2.2), 0.1), METAL_L, 0.6, 40, pos=(2.45, y + 0.5, 30)))  # finestra di espulsione
-    # paramano ventilato
+    s.append(S(box((0.4, 0.9, 2.2), 0.1), METAL_L, 0.6, 40, pos=(2.45, y + 0.5, 30)))  # ejection port
+    # vented handguard
     s.append(S(box((2.1, 2.1, 8.5), 0.6), METAL, 0.45, 30, pos=(0, y + 0.0, 48)))
     for k in range(5):
         for sd in (-1, 1):
             s.append(S(box((0.6, 0.6, 0.7), 0.1), METAL, pos=(sd * 2.1, y + 0.3, 43 + k * 2.6), subtract=True))
         s.append(S(box((0.7, 0.6, 0.7), 0.1), METAL, pos=(0, y + 2.1, 43 + k * 2.6), subtract=True))
-    s.append(S(cyl(0.75, 55, 66), STEEL, 0.7, 60, pos=(0, y + 0.2, 0)))                 # canna
-    s.append(S(cyl(1.3, 63, 68), METAL_L, 0.6, 40, pos=(0, y + 0.2, 0)))                # spegnifiamma
+    s.append(S(cyl(0.75, 55, 66), STEEL, 0.7, 60, pos=(0, y + 0.2, 0)))                 # barrel
+    s.append(S(cyl(1.3, 63, 68), METAL_L, 0.6, 40, pos=(0, y + 0.2, 0)))                # flash hider
     for k in range(4):
         s.append(S(box((0.25, 1.6, 0.8), 0.05), METAL, pos=(0, y + 0.2, 64 + k * 1.1), rot=rot_z(k * 0.8), subtract=True))
     s.append(S(cyl(0.65, 66, 68.2), (14, 14, 18), 0.1, pos=(0, y + 0.2, 0)))
-    s.append(S(box((0.9, 0.35, 14.0), 0.05), POLY, 0.3, pos=(0, y + 2.6, 36)))          # binario
+    s.append(S(box((0.9, 0.35, 14.0), 0.05), POLY, 0.3, pos=(0, y + 2.6, 36)))          # track
     for k in range(9):
         s.append(S(box((1.0, 0.2, 0.35), 0.05), POLY, pos=(0, y + 2.95, 25 + k * 2.6)))
-    s.append(S(box((1.4, 1.1, 1.8), 0.35), POLY, 0.3, pos=(0, y + 3.9, 29)))            # mirino olografico
+    s.append(S(box((1.4, 1.1, 1.8), 0.35), POLY, 0.3, pos=(0, y + 3.9, 29)))            # holographic sight
     s.append(S(box((1.05, 0.75, 0.12), 0.05), (80, 140, 170), 0.9, 80, pos=(0, y + 4.1, 27.3)))
     s.append(S(sphere(0.2), (255, 50, 40), emissive=True, pos=(0, y + 4.1, 27.2)))
-    s.append(S(box((0.35, 1.0, 0.4), 0.1), METAL, pos=(0, y + 3.3, 56)))                # mirino anteriore
-    MAG(s, S(box((1.4, 4.2, 2.1), 0.3), POLY, 0.2, pos=(0, y - 6.5, 37), rot=rot_x(0.25)))   # caricatore
+    s.append(S(box((0.35, 1.0, 0.4), 0.1), METAL, pos=(0, y + 3.3, 56)))                # front sight
+    MAG(s, S(box((1.4, 4.2, 2.1), 0.3), POLY, 0.2, pos=(0, y - 6.5, 37), rot=rot_x(0.25)))   # magazine
     MAG(s, S(box((0.3, 3.0, 0.3), 0.05), CYAN, emissive=True, pos=(1.45, y - 6.3, 37), rot=rot_x(0.25)))
-    s.append(S(box((1.3, 3.6, 1.9), 0.6), POLY, 0.15, pos=(0, y - 6.2, 25.0), rot=rot_x(-0.3)))  # impugnatura
+    s.append(S(box((1.3, 3.6, 1.9), 0.6), POLY, 0.15, pos=(0, y - 6.2, 25.0), rot=rot_x(-0.3)))  # grip
     right_grip(s, 0, y - 5.2, 25.0)
     left_support(s, 0, y - 2.1, 42)
     if fire:
@@ -167,7 +167,7 @@ def rifle(fire=0.0):
 
 
 # ------------------------------------------------------------------------------------
-# Modelli delle altre armi: riuso la geometria gia' approvata (senza le vecchie mani)
+# Models of the other weapons: reuse the approved geometry (without the old hands)
 # ------------------------------------------------------------------------------------
 def _load_old():
     src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gen_guns.py')).read()
@@ -190,12 +190,12 @@ K_OLD = 1.35
 
 
 def P(x, y, z, dy=0.0, dz=0.0):
-    """Punto del vecchio modello -> spazio occhio (scala e traslazione di old_gun)."""
+    """Point of the old model -> eye space (scale and translation of old_gun)."""
     return (K_OLD * x, Y0 + dy + K_OLD * y, 22.0 + dz + K_OLD * z)
 
 
 def old_gun(fn_name, *args, dy=0.0, dz=0.0):
-    """Arma dal vecchio generatore: tolte le mani, ingrandita e portata sull'asse delle armi."""
+    """Weapon from the old generator: hands removed, enlarged and moved to the weapon axis."""
     shapes = OLD[fn_name](*args)
     keep = []
     for sh in shapes:
@@ -220,13 +220,13 @@ def sfp(fire=0.0):
 
 
 def ion(fire=0.0):
-    """Dual Neutron Disruptor: due canne affiancate con bobine luminose."""
+    """Dual Neutron Disruptor: two side by side barrels with glowing coils."""
     s, y = [], Y0
-    s.append(S(box((3.0, 1.9, 8.0), 0.6), TEAL_D, 0.35, 30, pos=(0, y - 0.2, 29)))         # corpo
+    s.append(S(box((3.0, 1.9, 8.0), 0.6), TEAL_D, 0.35, 30, pos=(0, y - 0.2, 29)))         # body
     s.append(S(box((3.05, 0.35, 7.0), 0.1), (40, 40, 48), 0.4, 20, pos=(0, y + 1.0, 29)))
-    s.append(S(box((1.3, 1.0, 3.0), 0.3), POLY, 0.3, pos=(0, y + 2.2, 26)))               # modulo energia
+    s.append(S(box((1.3, 1.0, 3.0), 0.3), POLY, 0.3, pos=(0, y + 2.2, 26)))               # energy module
     s.append(S(sphere(0.3), (60, 255, 120), emissive=True, pos=(0, y + 2.6, 24.6)))
-    s.append(S(box((2.6, 1.6, 7.0), 0.5), POLY_L, 0.3, 20, pos=(0, y - 2.0, 44)))         # paramano
+    s.append(S(box((2.6, 1.6, 7.0), 0.5), POLY_L, 0.3, 20, pos=(0, y - 2.0, 44)))         # handguard
     for sd in (-1, 1):
         x = sd * 1.7
         s.append(S(cyl(1.05, 33, 62), METAL, 0.55, 40, pos=(x, y + 0.6, 0)))
@@ -236,7 +236,7 @@ def ion(fire=0.0):
             s.append(S(cyl(1.5, z, z + 1.4), CYAN, emissive=True, pos=(x, y + 0.6, 0)))
             s.append(S(cyl(1.6, z + 1.4, z + 2.0), METAL_L, 0.5, 30, pos=(x, y + 0.6, 0)))
     s.append(S(box((1.3, 3.4, 1.8), 0.6), POLY, 0.15, pos=(0, y - 5.4, 25.0), rot=rot_x(-0.3)))
-    MAG(s, S(box((1.5, 3.4, 1.7), 0.35), (40, 44, 52), 0.35, 24, pos=(0, y - 5.0, 33)))        # cella di energia
+    MAG(s, S(box((1.5, 3.4, 1.7), 0.35), (40, 44, 52), 0.35, 24, pos=(0, y - 5.0, 33)))        # energy cell
     MAG(s, S(box((1.55, 2.2, 0.25), 0.05), CYAN, emissive=True, pos=(0, y - 5.4, 31.6)))
     right_grip(s, 0, y - 4.6, 25.0)
     left_support(s, 0, y - 3.6, 44)
@@ -246,22 +246,22 @@ def ion(fire=0.0):
 
 
 def pdu(fire=0.0):
-    """Plasma Discharge Unit: lanciarazzi al plasma con ugello posteriore e ottica."""
+    """Plasma Discharge Unit: plasma launcher with rear nozzle and optics."""
     s, y = [], Y0 - 3.0
-    s.append(S(cyl(3.1, 30, 70), TEAL_D, 0.4, 30, pos=(0, y, 0)))                       # tubo
+    s.append(S(cyl(3.1, 30, 70), TEAL_D, 0.4, 30, pos=(0, y, 0)))                       # tube
     s.append(S(cyl(2.4, 29, 71), (14, 14, 18), 0.2, pos=(0, y, 0)))
-    s.append(S(cyl(3.5, 66, 71), METAL_L, 0.6, 40, pos=(0, y, 0)))                       # bocca
+    s.append(S(cyl(3.5, 66, 71), METAL_L, 0.6, 40, pos=(0, y, 0)))                       # muzzle
     for z in (40.0, 52.0):
         s.append(S(cyl(3.3, z, z + 1.5), RED, 0.4, 20, pos=(0, y, 0)))
-    for k in range(8):                                                                   # alette dell'ugello
+    for k in range(8):                                                                   # nozzle fins
         a = k * math.pi / 4
         s.append(S(box((0.25, 0.9, 2.2), 0.05), METAL, 0.5, pos=(math.cos(a) * 3.3, y + math.sin(a) * 3.3, 31),
                    rot=rot_z(a + math.pi / 2)))
     s.append(S(lambda p: sd_cyl_z(p, 3.4, 27.5, 30.0) if True else 0, METAL_L, 0.6, 40, pos=(0, y, 0)))
     s.append(S(cyl(2.6, 27.0, 30.5), (12, 12, 16), 0.2, pos=(0, y, 0)))
-    s.append(S(cyl(1.6, 29.0, 29.6), (255, 110, 50), emissive=True, pos=(0, y, 0)))      # plasma nel fondo
+    s.append(S(cyl(1.6, 29.0, 29.6), (255, 110, 50), emissive=True, pos=(0, y, 0)))      # plasma at the bottom
     s.append(S(cyl(0.8, 28.6, 29.0), (255, 220, 140), emissive=True, pos=(0, y, 0)))
-    # maniglia superiore e ottica
+    # top handle and optics
     s.append(S(box((0.7, 0.8, 6.0), 0.3), POLY, 0.3, pos=(0, y + 4.4, 47)))
     for z in (42.0, 52.0):
         s.append(S(box((0.6, 1.2, 0.8), 0.2), POLY, 0.3, pos=(0, y + 3.4, z)))
@@ -269,7 +269,7 @@ def pdu(fire=0.0):
     s.append(S(cyl(0.7, 34.8, 35.1), (80, 140, 180), 0.9, 80, pos=(-3.9, y + 2.2, 0)))
     s.append(S(box((0.2, 0.2, 2.0), 0.05), (255, 60, 40), emissive=True, pos=(3.15, y + 0.5, 46)))
     s.append(S(box((1.3, 3.4, 1.8), 0.6), POLY, 0.15, pos=(0, y - 5.6, 36.0), rot=rot_x(-0.3)))
-    MAG(s, S(lambda p: sd_cyl_z(p @ rot_x(math.pi / 2).T, 1.3, -2.6, 2.6), (60, 64, 74), 0.5, 30, pos=(0, y - 5.4, 42.0)))  # bombola di plasma
+    MAG(s, S(lambda p: sd_cyl_z(p @ rot_x(math.pi / 2).T, 1.3, -2.6, 2.6), (60, 64, 74), 0.5, 30, pos=(0, y - 5.4, 42.0)))  # plasma bottle
     MAG(s, S(lambda p: sd_cyl_z(p @ rot_x(math.pi / 2).T, 1.35, -0.7, 0.7), (255, 120, 40), emissive=True, pos=(0, y - 6.0, 42.0)))
     right_grip(s, 0, y - 4.8, 36.0)
     add_foregrip(s, y - 2.8, 50.0)
@@ -280,20 +280,20 @@ def pdu(fire=0.0):
 
 
 def shotgun(fire=0.0, pump=0.0):
-    """Pulse Shotgun: doppia canna con sfiati arancioni e pompa."""
+    """Pulse Shotgun: double barrel with orange vents and pump."""
     s, y = [], Y0
-    s.append(S(box((2.4, 1.6, 7.5), 0.5), (70, 74, 84), 0.4, 30, pos=(0, y - 0.8, 28)))     # castello basso
+    s.append(S(box((2.4, 1.6, 7.5), 0.5), (70, 74, 84), 0.4, 30, pos=(0, y - 0.8, 28)))     # low receiver
     s.append(S(box((2.45, 0.3, 6.5), 0.1), ORANGE, 0.5, 30, pos=(0, y - 0.2, 28)))
-    s.append(S(box((1.4, 0.6, 2.5), 0.25), POLY, 0.3, pos=(0, y + 1.0, 30)))             # culatta
+    s.append(S(box((1.4, 0.6, 2.5), 0.25), POLY, 0.3, pos=(0, y + 1.0, 30)))             # breech
     for sd in (-1, 1):
         x = sd * 1.15
         s.append(S(cyl(1.05, 31, 62), METAL, 0.55, 40, pos=(x, y + 1.0, 0)))
         s.append(S(cyl(0.68, 61.5, 62.3), (16, 16, 20), 0.2, pos=(x, y + 1.0, 0)))
         for z in (40.0, 46.0, 52.0, 58.0):
             s.append(S(box((0.3, 0.4, 1.2), 0.05), (255, 140, 40), emissive=True, pos=(sd * 2.2, y + 1.0, z)))
-    s.append(S(box((0.4, 0.3, 14.0), 0.05), POLY, 0.3, pos=(0, y + 2.2, 47)))           # bindella
-    s.append(S(sphere(0.4), (255, 200, 80), emissive=True, pos=(0, y + 2.6, 60)))       # mirino a fibra
-    s.append(S(box((2.3, 1.6, 4.5), 0.6), POLY, 0.2, pos=(0, y - 2.0, 45.0 - pump)))    # pompa
+    s.append(S(box((0.4, 0.3, 14.0), 0.05), POLY, 0.3, pos=(0, y + 2.2, 47)))           # rib
+    s.append(S(sphere(0.4), (255, 200, 80), emissive=True, pos=(0, y + 2.6, 60)))       # fibre sight
+    s.append(S(box((2.3, 1.6, 4.5), 0.6), POLY, 0.2, pos=(0, y - 2.0, 45.0 - pump)))    # pump
     for k in range(5):
         s.append(S(box((2.4, 1.7, 0.18), 0.05), POLY_L, 0.2, pos=(0, y - 2.0, 42.0 + k * 1.5 - pump)))
     s.append(S(box((1.3, 3.4, 1.8), 0.6), POLY, 0.15, pos=(0, y - 5.4, 24.0), rot=rot_x(-0.3)))
@@ -305,7 +305,7 @@ def shotgun(fire=0.0, pump=0.0):
 
 
 def rail(fire=0.0, charge=0.0):
-    """Rail Rifle: due binari d'acciaio con nucleo luminoso e cannocchiale."""
+    """Rail Rifle: two steel rails with a glowing core and a scope."""
     s, y = [], Y0
     glow = tuple(int(40 + (v - 40) * (0.4 + 0.6 * charge)) for v in CYAN)
     s.append(S(box((2.2, 2.2, 8.0), 0.5), (50, 54, 64), 0.4, 30, pos=(0, y - 0.2, 28)))
@@ -315,13 +315,13 @@ def rail(fire=0.0, charge=0.0):
     s.append(S(cyl(0.55, 35, 64), glow, emissive=True, pos=(0, y + 0.6, 0)))
     for z in (38.0, 44.0, 50.0, 56.0, 62.0):
         s.append(S(box((2.1, 0.35, 0.4), 0.05), METAL_L, 0.5, pos=(0, y + 0.6, z)))
-    s.append(S(cyl(1.2, 22, 33), POLY, 0.3, pos=(0, y + 3.6, 0)))                      # cannocchiale
+    s.append(S(cyl(1.2, 22, 33), POLY, 0.3, pos=(0, y + 3.6, 0)))                      # scope
     s.append(S(cyl(1.35, 21.5, 23), POLY_L, 0.3, pos=(0, y + 3.6, 0)))
     s.append(S(cyl(0.9, 21.3, 21.5), (60, 130, 170), 0.9, 80, pos=(0, y + 3.6, 0)))
     s.append(S(box((0.5, 0.9, 0.6), 0.1), POLY, pos=(0, y + 2.2, 25)))
     s.append(S(box((0.5, 0.9, 0.6), 0.1), POLY, pos=(0, y + 2.2, 31)))
-    s.append(S(box((2.0, 1.5, 6.0), 0.5), POLY_L, 0.25, pos=(0, y - 1.6, 42)))           # paramano sotto i binari
-    MAG(s, S(box((1.4, 3.4, 1.6), 0.35), (40, 44, 52), 0.35, 24, pos=(0, y - 4.8, 31.5)))     # cella del raggio
+    s.append(S(box((2.0, 1.5, 6.0), 0.5), POLY_L, 0.25, pos=(0, y - 1.6, 42)))           # handguard under the rails
+    MAG(s, S(box((1.4, 3.4, 1.6), 0.35), (40, 44, 52), 0.35, 24, pos=(0, y - 4.8, 31.5)))     # beam cell
     MAG(s, S(box((1.45, 2.2, 0.22), 0.05), glow, emissive=True, pos=(0, y - 5.2, 30.2)))
     s.append(S(box((1.3, 3.4, 1.8), 0.6), POLY, 0.15, pos=(0, y - 5.4, 24.0), rot=rot_x(-0.3)))
     right_grip(s, 0, y - 4.6, 24.0)
@@ -350,7 +350,7 @@ def pistol(fire=0.0, slide=0.0):
 
 
 def add_foregrip(s, y_top, z, h=3.4):
-    """Impugnatura anteriore verticale sotto il paramano."""
+    """Vertical front grip under the handguard."""
     s.append(S(box((0.9, h / 2 + 0.4, 1.1), 0.45), POLY, 0.15, pos=(0, y_top - h / 2, z), rot=rot_x(-0.12)))
     for k in range(3):
         s.append(S(box((0.95, 0.12, 1.15), 0.05), POLY_L, 0.2, pos=(0, y_top - 0.9 - k * 0.9, z), rot=rot_x(-0.12)))
@@ -363,7 +363,7 @@ FRAME_W, FRAME_H = 200, 110
 
 
 def shoot(shapes, name, kick=0.0, back=0.0, dy=0.0, dx=0.0, roll=0.0):
-    """Applica rinculo/abbassamento, renderizza e salva lo sprite (asse dell'arma al centro)."""
+    """Applies recoil/lowering, renders and saves the sprite (weapon axis at the centre)."""
     R = rot_x(-kick) @ rot_z(roll)
     piv = np.array([0, Y0 - 4, 24.0])
     off = np.array([dx, CAM_DY + dy, CAM_DZ - back])
@@ -421,7 +421,7 @@ def render_with_arms(shapes, name):
         col = np.where(use_arm[..., None], im[..., :3], col)
         base = np.where(use_arm[..., None], np.array([0.6, 0.45, 0.3]) * 0 + im[..., :3], base)
         alpha = np.maximum(alpha, (arm_a > 0.5).astype(float))
-    # riduzione al formato finale
+    # reduction to the final size
     h, w = FRAME_H, FRAME_W
     c4 = col.reshape(h, SS, w, SS, 3)
     a4 = alpha.reshape(h, SS, w, SS)

@@ -71,24 +71,24 @@ def poly_wing(name, pts, thick, m, mirror=True, z=0.0, dihedral=0.0):
     for p in o.data.polygons: p.use_smooth = True
     return o
 
-# fusoliera: muso affilato -> abitacolo -> corpo -> motori (lunghezza ~ 9 m, asse +Y avanti)
+# fuselage: sharp nose -> cockpit -> body -> engines (length ~ 9 m, axis +Y forward)
 loft('fuselage', [
     (4.6, 0.03, 0.02, 0.05, 2.0), (4.2, 0.22, 0.14, 0.04, 2.2), (3.4, 0.50, 0.30, 0.05, 2.4),
     (2.4, 0.78, 0.45, 0.08, 2.6), (1.0, 0.95, 0.55, 0.08, 2.8), (-1.0, 1.0, 0.55, 0.05, 3.0),
     (-2.8, 0.95, 0.50, 0.02, 3.0), (-3.6, 0.85, 0.42, 0.0, 3.0), (-3.8, 0.80, 0.38, 0.0, 3.0)], HULL)
-# tettuccio
+# canopy
 c = loft('canopy', [(3.3, 0.02, 0.02, 0.33, 2), (2.9, 0.30, 0.16, 0.42, 2), (2.0, 0.42, 0.26, 0.50, 2),
                     (1.0, 0.40, 0.24, 0.52, 2), (0.3, 0.25, 0.12, 0.50, 2), (0.0, 0.02, 0.02, 0.45, 2)], GLAS)
-# cornice del tettuccio
+# canopy frame
 loft('canopy_frame', [(1.55, 0.43, 0.27, 0.51, 2), (1.45, 0.43, 0.27, 0.51, 2)], DARK, 1)
-# ali a freccia
+# swept wings
 poly_wing('wing', [(0.7, 1.2), (4.6, -1.6), (4.8, -2.4), (4.3, -2.6), (0.7, -2.2)], 0.12, HULL, z=-0.05, dihedral=0.0)
 poly_wing('wing_stripe', [(3.2, -0.55), (4.65, -1.75), (4.72, -2.05), (3.0, -0.95)], 0.13, ORNG, z=-0.05)
-# derive verticali inclinate
+# tilted vertical fins
 for sgn in (-1, 1):
     f = poly_wing(f'fin{sgn}', [(0, -1.6), (0, -3.7), (1.3 * sgn, -3.9), (1.35 * sgn, -3.3)], 0.08, HULL, mirror=False)
     f.rotation_euler = (0, -math.radians(70) * sgn, 0); f.location = (0.6 * sgn, 0, 0.3)
-# gondole motori
+# engine pods
 for sgn in (-1, 1):
     o = loft(f'nacelle{sgn}', [(-0.4, 0.05, 0.05, 0, 2), (-0.6, 0.34, 0.30, 0, 2), (-1.5, 0.40, 0.36, 0, 2),
                                  (-3.9, 0.40, 0.36, 0, 2), (-4.15, 0.36, 0.32, 0, 2)], HULL)
@@ -97,22 +97,22 @@ for sgn in (-1, 1):
     g = bpy.context.object; g.data.materials.append(GLOW)
     bpy.ops.mesh.primitive_torus_add(major_radius=0.33, minor_radius=0.04, location=(1.25 * sgn, -4.16, -0.15), rotation=(math.pi / 2, 0, 0))
     bpy.context.object.data.materials.append(DARK)
-    # prese d'aria
+    # air intakes
     loft(f'intake{sgn}', [(0.2, 0.02, 0.02, 0, 2), (-0.1, 0.22, 0.16, 0, 3), (-0.9, 0.22, 0.16, 0, 3)], DARK, 1).location = (0.95 * sgn, 0, 0.25)
-# motore centrale
+# central engine
 bpy.ops.mesh.primitive_cylinder_add(radius=0.34, depth=0.1, location=(0, -3.85, 0.0), rotation=(math.pi / 2, 0, 0), vertices=48)
 bpy.context.object.data.materials.append(GLOW)
-# striscia arancione sul dorso
+# orange stripe on the back
 loft('spine', [(1.0, 0.10, 0.05, 0.60, 2.5), (-2.8, 0.10, 0.05, 0.50, 2.5), (-3.5, 0.06, 0.03, 0.40, 2.5)], ORNG, 1)
-# luci di navigazione
+# navigation lights
 for sgn, m in ((-1, LITE), (1, LITG)):
     bpy.ops.mesh.primitive_uv_sphere_add(radius=0.06, location=(4.75 * sgn, -2.3, -0.05)); bpy.context.object.data.materials.append(m)
-# cannoni sotto le ali
+# cannons under the wings
 for sgn in (-1, 1):
     bpy.ops.mesh.primitive_cylinder_add(radius=0.05, depth=1.6, location=(2.2 * sgn, 0.5, -0.2), rotation=(math.pi / 2, 0, 0))
     bpy.context.object.data.materials.append(DARK)
 
-# --- mondo e luci
+# --- world and lights
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
 nt = w.node_tree; bg = nt.nodes['Background']
 bg.inputs[0].default_value = job.get('sky', (0.004, 0.005, 0.01, 1)); bg.inputs[1].default_value = 1.0

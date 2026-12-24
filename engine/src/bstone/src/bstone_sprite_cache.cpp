@@ -43,7 +43,7 @@ const Sprite* SpriteCache::cache(
 		BSTONE_THROW_STATIC_SOURCE("Invalid sprite id.");
 	}
 
-	// [mod] sprite aggiuntivi (auto, lampioni, ...) forniti dal mod
+	// [mod] additional sprites (cars, lamp posts, ...) provided by the mod
 	const auto mod_sprite_data = bstone_mod::get_mod_sprite_data(sprite_id);
 	const auto sprite_data = mod_sprite_data != nullptr ? mod_sprite_data : globals::page_mgr->get_sprite(sprite_id);
 

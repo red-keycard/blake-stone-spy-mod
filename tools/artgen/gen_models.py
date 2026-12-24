@@ -1,4 +1,4 @@
-"""Modelli 3D semplici (pistola e coltello) renderizzati come sprite pixel art."""
+"""Simple 3D models (pistol and knife) rendered as pixel art sprites."""
 import math
 import os
 import struct
@@ -34,7 +34,7 @@ def cap(a, b, r):
 def to_sprite(rgb, alpha, name, threshold=0.45, flash=None):
     h, w, _ = rgb.shape
     cv = gw.Canvas(w, h)
-    # palette del gioco: colori arbitrari -> chiavi temporanee
+    # game palette: arbitrary colours -> temporary keys
     for y in range(h):
         for x in range(w):
             if alpha[y, x] >= threshold:
@@ -50,42 +50,42 @@ def to_sprite(rgb, alpha, name, threshold=0.45, flash=None):
 
 
 # =============================================================================
-# Pistola silenziata con due mani guantate
+# Silenced pistol with two gloved hands
 # =============================================================================
 
 def pistol_scene(slide_back=0.0):
     sb = slide_back
     s = []
-    # carrello
+    # slide
     s.append(Shape(box((1.2, 1.45, 9), 0.25), METAL, 0.55, 30, pos=(0, 0, 9 - sb)))
-    s.append(Shape(box((0.5, 0.55, 1.7), 0.05), METAL, pos=(1.25, 0.45, 5.5 - sb), subtract=True))   # finestra di espulsione
+    s.append(Shape(box((0.5, 0.55, 1.7), 0.05), METAL, pos=(1.25, 0.45, 5.5 - sb), subtract=True))   # ejection port
     for k in range(4):
         for side in (-1, 1):
             s.append(Shape(box((0.12, 1.1, 0.12), 0.02), METAL, pos=(side * 1.25, 0, 0.7 + k * 0.55 - sb), subtract=True))
-    # mire con puntini luminosi
+    # sights with luminous dots
     s.append(Shape(box((0.22, 0.35, 0.3), 0.05), METAL, pos=(0, 1.75, 17 - sb)))
     for side in (-1, 1):
         s.append(Shape(box((0.32, 0.38, 0.3), 0.05), METAL, pos=(side * 0.65, 1.75, 0.6 - sb)))
         s.append(Shape(lambda p: np.linalg.norm(p, axis=-1) - 0.16, SIGHT, 0.0, pos=(side * 0.65, 1.95, 0.25 - sb)))
-    # silenziatore
+    # silencer
     s.append(Shape(lambda p: sd_cyl_z(p, 1.55, 18.0, 33.0), METAL_L, 0.5, 25, pos=(0, -0.25, 0)))
     s.append(Shape(lambda p: sd_cyl_z(p, 1.62, 18.0, 18.6), METAL, 0.4, pos=(0, -0.25, 0)))
-    # fusto e impugnatura in polimero
+    # polymer frame and grip
     s.append(Shape(box((1.1, 0.9, 6.5), 0.2), POLY, 0.15, pos=(0, -2.2, 6.5)))
     s.append(Shape(box((1.15, 4.0, 2.2), 0.5), POLY, 0.15, pos=(0, -6.0, 1.0), rot=rot_x(-0.25)))
-    # ponticello del grilletto
+    # trigger guard
     s.append(Shape(cap((0, 0, 0), (0, -1.6, 0.8), 0.28), POLY, pos=(0, -3.0, 6.2)))
     s.append(Shape(cap((0, -1.6, 0.8), (0, -1.8, -1.8), 0.28), POLY, pos=(0, -3.0, 6.2)))
-    # mano destra (dorso verso la telecamera) che stringe l'impugnatura
+    # right hand (back towards the camera) holding the grip
     R = rot_x(-0.25)
     s.append(Shape(box((2.0, 3.3, 2.3), 1.1), GLOVE, 0.12, 8, pos=(0.5, -6.4, 0.4), rot=R))
     for i, y in enumerate((-3.7, -5.1, -6.5, -7.9)):
         s.append(Shape(cap((-2.1, 0, 0), (2.3, 0, 0), 0.78), GLOVE_D, 0.12, 8, pos=(0, y, 3.3 - i * 0.3)))
-    # mano sinistra di supporto, pollice lungo il fusto
+    # left support hand, thumb along the frame
     s.append(Shape(box((1.8, 2.9, 2.2), 1.1), GLOVE_D, 0.12, 8, pos=(-1.8, -7.0, 1.8), rot=R))
     s.append(Shape(cap((0, 0, 0), (0.1, 0.4, 5.0), 0.68), GLOVE, 0.12, 8, pos=(-1.7, -2.9, 0.2)))
     s.append(Shape(cap((0, 0, 0), (-0.2, 0.9, 4.0), 0.7), GLOVE, 0.12, 8, pos=(1.8, -3.2, -0.6)))
-    # polsi che escono dal fondo dello schermo
+    # wrists leaving the bottom of the screen
     s.append(Shape(cap((0, 0, 0), (1.5, -7.0, -6.0), 2.3), GLOVE, 0.1, 8, pos=(0.8, -8.0, -1.0)))
     s.append(Shape(cap((0, 0, 0), (-2.5, -7.0, -5.0), 2.1), GLOVE_D, 0.1, 8, pos=(-2.0, -8.5, 0.0)))
     return s
@@ -98,7 +98,7 @@ def pistol_frames():
     frames = [(0.0, 0.0, 0), (1.2, 0.08, 2), (0.6, 0.05, 1), (0.2, 0.02, 0), (0.0, 0.0, 0)]
     for i, (back, kick, flash) in enumerate(frames):
         shapes = pistol_scene(back)
-        # rinculo: la canna si alza
+        # recoil: the barrel rises
         R = rot_x(-kick)
         for sh in shapes:
             sh.pos = sh.pos @ R.T
@@ -108,7 +108,7 @@ def pistol_frames():
         def add_flash(cv, strength=flash):
             if not strength:
                 return
-            # bocca del silenziatore: punto piu' alto non trasparente
+            # muzzle of the silencer: highest non transparent point
             top = min((y, x) for y in range(H) for x in range(W) if cv.px[y][x] is not None)
             y0, x0 = top
             pts = [(0, -1, "fw"), (-1, -1, "fy"), (1, -1, "fy"), (0, -2, "fy"),
@@ -120,19 +120,19 @@ def pistol_frames():
 
 
 # =============================================================================
-# Coltello da combattimento in pugno
+# Combat knife in the fist
 # =============================================================================
 
 def knife_scene():
     s = []
-    # lama (lungo +y), appiattita: capsula rastremata schiacciata in x
+    # blade (along +y), flat: tapered capsule squashed in x
     blade = lambda p: sd_tapered_capsule(p * np.array([3.2, 1, 1]), (0, 0, 0), (0, 11, 0), 1.6, 0.08) / 3.2
     s.append(Shape(blade, STEEL, 0.9, 40, pos=(0, 1.2, 0)))
     s.append(Shape(box((0.08, 6.0, 0.25), 0.02), (90, 96, 108), pos=(0.3, 5.0, 0.0), subtract=False))
-    # guardia e manico
+    # guard and handle
     s.append(Shape(box((0.5, 0.35, 1.9), 0.15), POLY, 0.3, pos=(0, 0.6, 0)))
     s.append(Shape(lambda p: sd_capsule(p, (0, 0, 0), (0, -5, 0), 0.9), POLY, 0.1, pos=(0, 0.2, 0)))
-    # pugno: palmo + quattro dita avvolte + pollice
+    # fist: palm + four wrapped fingers + thumb
     s.append(Shape(box((1.7, 2.6, 1.6), 1.0), GLOVE, 0.12, 8, pos=(0.6, -2.4, -0.7)))
     for i in range(4):
         s.append(Shape(cap((-1.4, 0, 0.0), (1.9, 0, 0.0), 0.72), GLOVE_D, 0.12, 8, pos=(0.2, -0.6 - i * 1.25, 0.9)))
@@ -143,7 +143,7 @@ def knife_scene():
 def knife_frames():
     W, H = 60, 48
     cam = (0, 0, -24)
-    # (spostamento x, y, rotazione z, rotazione y, nome)
+    # (x shift, y shift, z rotation, y rotation, name)
     poses = [
         (5.5, -5.5, 0.45, -0.5, "knife_idle"),
         (7.5, -2.0, -0.55, -0.4, "knife_wind"),
@@ -156,7 +156,7 @@ def knife_frames():
         for sh in shapes:
             sh.pos = sh.pos @ R.T + np.array([x, y, 0])
             sh.rot = R @ sh.rot
-        # avambraccio: dal palmo verso un punto fisso fuori dallo schermo in basso
+        # forearm: from the palm to a fixed point off the bottom of the screen
         palm = np.array([0.6, -2.4, -0.7]) @ R.T + np.array([x, y, 0])
         anchor = np.array([x * 0.4 + 7.0, -26.0, -2.0])
         shapes.append(Shape(cap((0, 0, 0), tuple(anchor - palm), 2.1), GLOVE, 0.1, 8, pos=tuple(palm)))
@@ -172,7 +172,7 @@ def knife_frames():
 
 
 # =============================================================================
-# Balestra
+# Crossbow
 # =============================================================================
 WOOD = (132, 84, 42)
 WOOD_D = (104, 64, 30)
@@ -186,16 +186,16 @@ CYAN_D = (20, 150, 190)
 
 
 def crossbow_scene(loaded):
-    """Balestra a impulsi: corpo nero, binario cromato, bracci con energia ciano."""
+    """Pulse crossbow: black body, chromed rail, limbs with cyan energy."""
     s = []
-    # corpo principale (polimero nero) e binario cromato superiore
+    # main body (black polymer) and upper chromed rail
     s.append(Shape(box((1.0, 0.9, 8.5), 0.25), POLY, 0.25, 14, pos=(0, -0.6, 6.0)))
     s.append(Shape(box((0.45, 0.22, 8.8), 0.06), CHROME, 0.8, 40, pos=(0, 0.42, 6.5)))
-    s.append(Shape(box((0.14, 0.2, 8.6), 0.02), CHROME, pos=(0, 0.6, 6.5), subtract=True))   # guida del dardo
-    # fianchi con luci di stato
+    s.append(Shape(box((0.14, 0.2, 8.6), 0.02), CHROME, pos=(0, 0.6, 6.5), subtract=True))   # bolt guide
+    # sides with status lights
     for side in (-1, 1):
         s.append(Shape(box((0.08, 0.12, 2.5), 0.03), CYAN, 0.0, pos=(side * 1.02, -0.4, 6.0), emissive=True))
-    # testa con emettitore
+    # head with emitter
     s.append(Shape(box((1.3, 0.8, 0.7), 0.25), POLY, 0.3, pos=(0, -0.3, 14.6)))
     s.append(Shape(lambda p: sd_cyl_z(p, 0.45, 15.2, 15.6), CYAN, 0.0, pos=(0, -0.3, 0), emissive=True))
     bend = 1.6 if loaded else 0.5
@@ -206,21 +206,21 @@ def crossbow_scene(loaded):
         c = (side * 11.0, 0.1, 14.6 - bend)
         s.append(Shape(lambda p, a=a, b=b: sd_tapered_capsule(p, a, b, 0.55, 0.42), POLY, 0.45, 25))
         s.append(Shape(lambda p, b=b, c=c: sd_tapered_capsule(p, b, c, 0.42, 0.3), POLY, 0.45, 25))
-        # striscia di energia sui bracci
+        # energy strip on the limbs
         s.append(Shape(cap((a[0], 0.45, a[2]), (c[0] * 0.92, 0.42, c[2]), 0.12), CYAN, 0.0, emissive=True))
-        s.append(Shape(lambda p, c=c: np.linalg.norm(p - np.array(c), axis=-1) - 0.42, CHROME, 0.9, 40))   # puleggia
+        s.append(Shape(lambda p, c=c: np.linalg.norm(p - np.array(c), axis=-1) - 0.42, CHROME, 0.9, 40))   # pulley
         tips.append(c)
     if loaded:
         nut = (0, 0.6, 3.6)
         for t in tips:
-            s.append(Shape(cap(t, nut, 0.1), CYAN, 0.0, emissive=True))                     # corda di energia
-        s.append(Shape(cap((0, 0.7, 3.9), (0, 0.7, 16.0), 0.15), CHROME, 0.8, 40))           # dardo
+            s.append(Shape(cap(t, nut, 0.1), CYAN, 0.0, emissive=True))                     # energy string
+        s.append(Shape(cap((0, 0.7, 3.9), (0, 0.7, 16.0), 0.15), CHROME, 0.8, 40))           # bolt
         s.append(Shape(lambda p: sd_tapered_capsule(p, (0, 0.7, 16.0), (0, 0.7, 17.6), 0.34, 0.02), CYAN, 0.0, emissive=True))
         for side in (-1, 1):
             s.append(Shape(box((0.03, 0.28, 0.7), 0.01), CYAN_D, 0.05, pos=(side * 0.2, 0.85, 5.0), emissive=True))
     else:
         s.append(Shape(cap(tips[0], tips[1], 0.07), CYAN_D, 0.0, emissive=True))
-    s.append(Shape(box((0.7, 0.45, 0.6), 0.1), CHROME, 0.6, pos=(0, 0.35, 3.4)))             # meccanismo
+    s.append(Shape(box((0.7, 0.45, 0.6), 0.1), CHROME, 0.6, pos=(0, 0.35, 3.4)))             # mechanism
     # mani
     s.append(Shape(box((1.7, 1.7, 1.9), 1.0), GLOVE, 0.12, 8, pos=(0.7, -2.2, 1.0)))
     for i in range(3):
@@ -232,7 +232,7 @@ def crossbow_scene(loaded):
 
 
 # =============================================================================
-# Granata a mano (sfera al plasma)
+# Hand grenade (plasma sphere)
 # =============================================================================
 
 def grenade_scene(held=True, arm=0.0):
@@ -242,7 +242,7 @@ def grenade_scene(held=True, arm=0.0):
         s.append(Shape(lambda p: sd_cyl_z(p @ rot_x(math.pi / 2).T, 1.75, -0.18, 0.18), CYAN, 0.0, pos=(0, 1.4, 0), emissive=True))
         s.append(Shape(box((0.5, 0.35, 0.5), 0.1), CHROME, 0.8, pos=(0, 3.2, 0)))
         s.append(Shape(lambda p: np.linalg.norm(p, axis=-1) - 0.3, (255, 90, 60), 0.0, pos=(0.0, 3.6, -0.3), emissive=True))
-    # mano a coppa sotto la granata
+    # hand cupped under the grenade
     s.append(Shape(box((1.8, 1.0, 1.6), 0.9), GLOVE, 0.12, 8, pos=(0.2, -0.4, 0.2)))
     for i in range(4):
         s.append(Shape(cap((0, 0, 0), (0, 1.4, -0.6), 0.5), GLOVE_D, 0.12, 8, pos=(-1.4 + i * 0.95, 0.2, 1.3)))
