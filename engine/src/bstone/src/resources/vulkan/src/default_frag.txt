@@ -1,0 +1,164 @@
+#version 450
+
+layout(binding=1) uniform sampler2D u_sampler;
+
+layout(binding=2,std140) uniform Ubo {
+    // 0 - none
+    // 1 - vanilla
+    int u_shading_mode;
+
+    float u_shade_max;
+    float u_normal_shade;
+    float u_height_numerator;
+    float u_extra_lighting;
+
+    vec2 u_view_direction;
+    vec2 u_view_position;
+    vec4 u_l0;
+    vec4 u_l1;
+    vec4 u_l2;
+    vec4 u_l3;
+    vec4 u_l4;
+    vec4 u_l5;
+    vec4 u_l6;
+    vec4 u_l7;
+    vec4 u_c0;
+    vec4 u_c1;
+    vec4 u_c2;
+    vec4 u_c3;
+    vec4 u_c4;
+    vec4 u_c5;
+    vec4 u_c6;
+    vec4 u_c7;
+    vec4 u_fx;
+    vec4 u_screen;
+    vec4 u_fog_color;
+} ubo;
+
+layout(location=0) in vec2 o_position;
+layout(location=1) in vec4 o_color;
+layout(location=2) in vec2 o_tx_coords;
+
+layout(location=0) out vec4 frag_color;
+
+float calculate_no_shading()
+{
+    return 0.0;
+}
+
+float calculate_vanilla_shading()
+{
+    if (ubo.u_shade_max <= 0.0)
+    {
+        return 0.0;
+    }
+
+    const float min_nx = 0.00001;
+    const float min_height = 8.0;
+    const float max_index = 65.0;
+
+    float view_cos = ubo.u_view_direction.x;
+    float view_sin = -ubo.u_view_direction.y;
+
+    float gx = o_position.x - ubo.u_view_position.x;
+    float gxt = gx * view_cos;
+
+    float gy = o_position.y - ubo.u_view_position.y;
+    float gyt = gy * view_sin;
+
+    float nx = max(gxt - gyt, min_nx);
+
+    float height = max((256.0 * ubo.u_height_numerator) / nx, min_height);
+    height /= 8.0;
+
+    float index = ubo.u_shade_max - ((63.0 * height) / ubo.u_normal_shade) + ubo.u_extra_lighting;
+    index = clamp(index, 0.0, 63.0);
+
+    float shading_weight = index / max_index;
+
+    return shading_weight;
+}
+
+// ---- [mod] effetti moderni sul mondo 3D (shading_mode 2 = originale + effetti, 3 = solo effetti)
+float mod_hash(vec2 p)
+{
+    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+vec3 mod_light(vec3 base, vec2 pos, vec4 l, vec4 c)
+{
+    if (l.w <= 0.0)
+    {
+        return vec3(0.0);
+    }
+
+    float d = distance(pos, l.xy);
+    float att = clamp(1.0 - (d / l.z), 0.0, 1.0);
+    att = att * att;
+    return base * c.rgb * (att * l.w);
+}
+
+vec3 mod_effects(vec3 lit, vec3 base, vec2 pos, vec2 view_pos, vec2 frag_xy)
+{
+    vec3 add = vec3(0.0);
+    add += mod_light(base, pos, ubo.u_l0, ubo.u_c0);
+    add += mod_light(base, pos, ubo.u_l1, ubo.u_c1);
+    add += mod_light(base, pos, ubo.u_l2, ubo.u_c2);
+    add += mod_light(base, pos, ubo.u_l3, ubo.u_c3);
+    add += mod_light(base, pos, ubo.u_l4, ubo.u_c4);
+    add += mod_light(base, pos, ubo.u_l5, ubo.u_c5);
+    add += mod_light(base, pos, ubo.u_l6, ubo.u_c6);
+    add += mod_light(base, pos, ubo.u_l7, ubo.u_c7);
+    vec3 col = lit + add;
+
+    // foschia atmosferica in lontananza
+    float dist = distance(pos, view_pos);
+    float fog = 1.0 - exp(-dist * ubo.u_screen.z);
+    col = mix(col, ubo.u_fog_color.rgb, clamp(fog * ubo.u_fog_color.a, 0.0, 1.0));
+
+    // correzione colore: un po' piu' di saturazione e contrasto
+    float lum = dot(col, vec3(0.299, 0.587, 0.114));
+    col = mix(vec3(lum), col, ubo.u_fx.w);
+    col = clamp((col - 0.5) * (1.0 + (ubo.u_fx.w - 1.0) * 0.6) + 0.5, 0.0, 1.0);
+
+    // vignettatura
+    vec2 uv = frag_xy / max(ubo.u_screen.xy, vec2(1.0));
+    float v = 1.0 - smoothstep(0.35, 0.95, length(uv - 0.5) * 1.25);
+    col *= mix(1.0, v, ubo.u_fx.z);
+
+    // grana
+    float n = mod_hash(floor(frag_xy) + vec2(ubo.u_fx.x * 61.0, ubo.u_fx.x * 37.0)) - 0.5;
+    col += n * ubo.u_fx.y;
+    return col;
+}
+
+float calculate_shading_weight()
+{
+    if (ubo.u_shading_mode == 0)
+    {
+        return calculate_no_shading();
+    }
+    else if (ubo.u_shading_mode == 1 || ubo.u_shading_mode == 2)
+    {
+        return calculate_vanilla_shading();
+    }
+    else
+    {
+        return 0.0;
+    }
+}
+
+void main()
+{
+    float shading_weight = calculate_shading_weight();
+    frag_color = o_color * texture(u_sampler, o_tx_coords);
+    float alpha = frag_color.a;
+    vec3 base = frag_color.rgb;
+    frag_color *= 1.0 - shading_weight;
+    frag_color.a = alpha;
+
+    if (ubo.u_shading_mode >= 2)
+    {
+        frag_color.rgb = mod_effects(frag_color.rgb, base, o_position, ubo.u_view_position, gl_FragCoord.xy);
+    }
+}

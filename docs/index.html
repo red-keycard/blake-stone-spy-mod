@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blake Stone Spy Mod</title>
+<meta name="description" content="Free, unofficial spy mod for Blake Stone: Aliens of Gold. New levels, stealth, HD weapons. Windows and Linux.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="img/icon.png">
+<style>
+@font-face{font-family:Raj;font-weight:500;src:url(fonts/rajdhani-latin-500-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Raj;font-weight:600;src:url(fonts/rajdhani-latin-600-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Raj;font-weight:700;src:url(fonts/rajdhani-latin-700-normal.woff2) format("woff2");font-display:swap}
+:root{--night:#0a1122;--deck:#131d33;--line:#33415f;--text:#dfe6f2;--dim:#9dabc4;--gold:#f8bd54;--engine:#7fe3e0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--night);color:var(--text);font:500 1.2rem/1.5 Raj,"Segoe UI",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+h1,h2,h3{line-height:1.02;margin:0;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(2rem,4vw,3rem);margin-bottom:.5em}
+p{margin:0 0 1em;max-width:62ch}
+a{color:var(--gold);text-underline-offset:.2em}
+:focus-visible{outline:3px solid var(--engine);outline-offset:3px}
+.hero{min-height:min(92vh,900px);display:flex;flex-direction:column;background:linear-gradient(90deg,rgba(10,17,34,.93) 0,rgba(10,17,34,.55) 48%,rgba(10,17,34,.05) 80%),linear-gradient(0deg,var(--night) 0,rgba(10,17,34,0) 26%),url(img/hero.jpg) 68% center/cover}
+.pitch{margin-top:auto;margin-bottom:auto;padding-top:40px;padding-bottom:70px}
+h1{font-size:clamp(3.4rem,10vw,7.6rem);line-height:.86;letter-spacing:-.01em}
+.pitch p{font-size:1.4rem;line-height:1.4;max-width:34ch;margin:26px 0 30px}
+.get{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:block;min-width:250px;padding:13px 22px;font-weight:700;font-size:1.35rem;line-height:1.15;text-decoration:none;color:var(--text);background:rgba(10,17,34,.7);border:2px solid var(--gold)}
+.btn small{display:block;font-weight:500;font-size:1rem}
+.btn.main{background:var(--gold);color:var(--night)}
+.btn:hover{background:var(--text);border-color:var(--text);color:var(--night)}
+.need{margin:22px 0 0!important;font-size:1.1rem!important;color:var(--dim);max-width:46ch!important}
+section.wrap{padding-top:84px}
+.missions{display:grid;grid-template-columns:minmax(270px,360px) 1fr;gap:44px;align-items:start}
+.missions [role=tablist]{display:flex;flex-direction:column}
+.missions [role=tab]{font:600 1.6rem/1.1 Raj,sans-serif;text-align:left;color:var(--text);background:none;border:0;border-left:4px solid transparent;padding:11px 16px;min-height:48px;cursor:pointer}
+.missions [role=tab]:hover{color:var(--gold)}
+.missions [aria-selected=true]{color:var(--gold);border-left-color:var(--gold);background:linear-gradient(90deg,rgba(248,189,84,.2),rgba(248,189,84,0))}
+figure{margin:0}
+.view{border:2px solid var(--gold);background:var(--deck)}
+.view img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+.view figcaption{padding:16px 20px 18px;min-height:6.6em}
+.view strong{display:block;font-size:1.5rem;line-height:1.15;margin-bottom:.2em}
+.new{display:grid;grid-template-columns:1fr 1fr;gap:26px 56px}
+.new h3{font-size:1.55rem;margin-bottom:.3em}
+.new p{color:var(--dim)}
+.shots{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:20px}
+.shots img{display:block;width:100%;height:100%;object-fit:cover}
+.shots a:first-child{grid-row:span 2}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:34px 56px}
+.two h3{font-size:1.7rem;margin-bottom:.6em}
+ol{margin:0 0 1em;padding-left:1.3em}
+li{margin-bottom:.6em}
+code{font:1rem/1.4 ui-monospace,Consolas,monospace;background:var(--deck);padding:.15em .4em;overflow-wrap:anywhere}
+pre{background:var(--deck);padding:14px 16px;margin:0 0 1em;overflow-x:auto}
+pre code{padding:0;background:none;overflow-wrap:normal}
+details{border-top:1px solid var(--line);padding:14px 0}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{font-weight:600;font-size:1.35rem;cursor:pointer}
+details p{margin:.6em 0 0;color:var(--dim)}
+footer{margin-top:90px;padding:34px 0 60px;border-top:1px solid var(--line);color:var(--dim);font-size:1.05rem}
+footer p{max-width:80ch}
+@media(max-width:820px){.missions,.new,.two{grid-template-columns:1fr}.missions{gap:24px}.shots{grid-template-columns:1fr}.shots img{height:auto}.shots a:first-child{grid-row:auto}.btn{width:100%}.hero{background-position:0 0,0 0,74% center}section.wrap{padding-top:60px}
+.hero{background-image:linear-gradient(0deg,var(--night) 0,rgba(10,17,34,.6) 60%,rgba(10,17,34,.5)),url(img/hero.jpg);background-position:0 0,74% center}}
+</style>
+</head>
+<body>
+<header class="hero">
+<div class="wrap pitch" style="width:100%">
+<h1>Blake Stone<br>Spy Mod</h1>
+<p>The 1993 shooter, played as a secret agent. Sneak in through the street, steal a ship, and end the job at Goldfire's villa.</p>
+<div class="get">
+<a class="btn main" id="win" href="download/blake-stone-spy-mod-windows-setup.exe" download>Download for Windows<small>Installer, 45 MB</small></a>
+<a class="btn" id="lin" href="download/blake-stone-spy-mod-linux.run" download>Download for Linux<small>Installer, 46 MB</small></a>
+</div>
+<p class="need">Free. You need your own copy of Blake Stone: Aliens of Gold, from Steam or GOG.</p>
+</div>
+</header>
+<main>
+<section class="wrap" aria-labelledby="h-m">
+<h2 id="h-m">Every mission has a new way in</h2>
+<div class="missions">
+<div role="tablist" aria-orientation="vertical" aria-labelledby="h-m" id="tabs"></div>
+<figure class="view" role="tabpanel" id="panel" aria-live="polite"><img id="v-img" src="img/entrance.jpg" width="1280" height="720" alt=""><figcaption><strong id="v-t"></strong><span id="v-d"></span></figcaption></figure>
+</div>
+</section>
+<section class="wrap">
+<h2>What changes, and what stays</h2>
+<div class="new">
+<div><h3>Stay out of sight</h3><p>Guards patrol, chat, hear shots and find bodies. Cameras raise the alarm. A meter shows whether you are hidden or hunted.</p></div>
+<div><h3>New weapons, new view</h3><p>HD weapons and hands in full screen, with a knife, a crossbow, a shotgun and Goldfire's rotary cannon.</p></div>
+<div><h3>Fly between missions</h3><p>Take the yoke, aim with the mouse and shoot down the fighters behind you.</p></div>
+<div><h3>The original floors are intact</h3><p>Maps, enemies and secret passages are those of 1993. Only the furniture has been redrawn.</p></div>
+</div>
+<div class="shots"><a href="img/cockpit.jpg"><img loading="lazy" src="img/cockpit.jpg" width="1280" height="720" alt="Inside the Kestrel, looking at the rear door"></a><a href="img/library.jpg"><img loading="lazy" src="img/library.jpg" width="1280" height="720" alt="Library in the villa"></a><a href="img/flight.jpg"><img loading="lazy" src="img/flight.jpg" width="1280" height="720" alt="Flight sequence with enemy fighters"></a></div>
+</section>
+<section class="wrap" id="install">
+<h2>Install it</h2>
+<div class="two">
+<div><h3>Windows</h3>
+<ol><li>Install the original game from Steam or GOG.</li><li>Open the downloaded installer. Windows may show a blue warning because the file is not signed: choose “More info”, then “Run anyway”.</li><li>Confirm the folder of the original game. It is usually found for you.</li></ol>
+</div>
+<div><h3>Linux</h3>
+<ol><li>Install the original game from Steam, or copy its .BS6 files to your computer.</li><li>Open a terminal in the download folder and run:</li></ol>
+<pre><code>bash blake-stone-spy-mod-linux.run</code></pre>
+<p>Start it from the applications menu. Needs a 64-bit PC and Ubuntu 24.04, Debian 13, Fedora 39 or newer.</p>
+</div>
+</div>
+</section>
+<section class="wrap">
+<h2>Before you play</h2>
+<details><summary>Is the original game included?</summary><p>No. The mod reads the files of your own copy and never changes them.</p></details>
+<details><summary>Can I start from any floor?</summary><p>Yes. Turn on Options, Extras, All floors unlocked, then choose New mission.</p></details>
+<details><summary>How do I remove it?</summary><p>On Windows, from the list of installed apps. On Linux, run the installer again with <code>--uninstall</code>. Saved games are kept.</p></details>
+<details><summary>How can I check the downloads?</summary><p>Compare them with the <a href="download/SHA256SUMS.txt">SHA-256 checksums</a>.</p></details>
+</section>
+</main>
+<footer><div class="wrap">
+<p>Unofficial fan project, not affiliated with or endorsed by the owners of Blake Stone. All trademarks belong to their owners.</p>
+<p>Built on <a href="https://github.com/bibendovsky/bstone">BStone</a>, under the GPL 2.0 or later. Weapon and hand images derive from “FPS Arms” by GDQuest, CC BY-NC-SA 4.0, for non-commercial use only. <a id="src" hidden href="#">Source code</a></p>
+</div></footer>
+<script>
+const M=[
+["Star Institute","entrance",["The street outside","Rain, shops, cameras and a doorman. Find your own way into the building."]],
+["The hangar","hangar",["Steal the Kestrel","Open the gate, free the clamps, fill the tank, then hold out until take-off."]],
+["Floating Fortress","dock",["The docking bay","You land inside enemy territory. Leave the ship and reach the elevator."]],
+["Underground Network","metro",["The abandoned station","Dark platforms, an old train and guards on patrol along the tracks."]],
+["Star Port","freight",["The freight yard","Containers, forklifts and long lines of fire."]],
+["Habitat II","cargo",["The cargo ship Auriga","Nobody knows you are aboard. Reach the bridge and land her."]],
+["Satellite Defense","hull",["Outside the hull","Limited oxygen, drones and meteoroid showers."]],
+["Villa Goldfire","villa",["The last job","Opens when all six missions are done: the grounds, the house and the roof."]]];
+let cur=0;const $=i=>document.getElementById(i),tabs=$("tabs");
+M.forEach((m,i)=>{const b=document.createElement("button");b.type="button";b.setAttribute("role","tab");b.id="t"+i;b.setAttribute("aria-controls","panel");b.textContent=m[0];b.onclick=()=>show(i);tabs.append(b)});
+function show(i){cur=i;const m=M[i],t=m[2];$("v-img").src="img/"+m[1]+".jpg";$("v-img").alt=m[0];$("v-t").textContent=t[0];$("v-d").textContent=t[1];$("panel").setAttribute("aria-labelledby","t"+i);[...tabs.children].forEach((b,k)=>{b.setAttribute("aria-selected",k===i);b.tabIndex=k===i?0:-1})}
+tabs.onkeydown=e=>{const d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();show((cur+d+M.length)%M.length);tabs.children[cur].focus()}};
+show(0);
+if(/Linux/.test(navigator.userAgent)&&!/Android/.test(navigator.userAgent)){$("win").classList.remove("main");$("lin").classList.add("main")}
+if(location.hostname.endsWith(".github.io")){$("src").href="https://github.com/"+location.hostname.split(".")[0]+"/"+(location.pathname.split("/")[1]||location.hostname);$("src").hidden=false}
+</script>
+</body>
+</html>
