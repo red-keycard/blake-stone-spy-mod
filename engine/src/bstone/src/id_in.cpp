@@ -23,6 +23,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 //      DEBUG - there are more globals
 //
 
+#include <utility>
 #include <cstring>
 #include <iterator>
 #include "id_ca.h"
@@ -1265,6 +1266,42 @@ void in_set_default_bindings()
 	in_bindings[e_bi_grab_mouse][0] = ScanCode::sc_u;
 
 	in_bindings[e_bi_take_screenshot][0] = ScanCode::sc_f5;
+
+	in_bindings[e_bi_quick_pistol][0] = ScanCode::sc_x; // [mod]
+	in_bindings[e_bi_quick_pistol][1] = ScanCode::sc_mouse_middle; // [mod]
+	in_bindings[e_bi_quick_grenade][0] = ScanCode::sc_g; // [mod]
+	in_bindings[e_bi_dossier][0] = ScanCode::sc_j; // [mod]
+}
+
+// [mod] the commands added by the mod are not in configurations already saved: the default keys
+// are set, if they are free
+void in_set_missing_mod_bindings()
+{
+	const std::pair<BindingId, ScanCode> defaults[] = {
+		{e_bi_quick_pistol, ScanCode::sc_x}, {e_bi_quick_pistol, ScanCode::sc_mouse_middle},
+		{e_bi_quick_grenade, ScanCode::sc_g}, {e_bi_dossier, ScanCode::sc_j}};
+	bool was_empty[k_max_bindings] = {};
+
+	for (auto i = 0; i < static_cast<int>(k_max_bindings); ++i)
+	{
+		was_empty[i] = in_bindings[i][0] == ScanCode::sc_none && in_bindings[i][1] == ScanCode::sc_none;
+	}
+
+	for (const auto& d : defaults)
+	{
+		auto is_used = false;
+
+		for (const auto& b : in_bindings)
+		{
+			is_used = is_used || b[0] == d.second || b[1] == d.second;
+		}
+
+		if (!is_used && was_empty[d.first])
+		{
+			auto& b = in_bindings[d.first];
+			b[b[0] == ScanCode::sc_none ? 0 : 1] = d.second;
+		}
+	}
 }
 
 bool in_is_binding_pressed(BindingId binding_id)
@@ -1373,6 +1410,9 @@ constexpr auto previous_weapon_sv = bstone::StringView{"previous_weapon"};
 constexpr auto next_weapon_sv = bstone::StringView{"next_weapon"};
 
 constexpr auto screenshot_sv = bstone::StringView{"screenshot"};
+constexpr auto quick_pistol_sv = bstone::StringView{"quick_pistol"}; // [mod]
+constexpr auto quick_grenade_sv = bstone::StringView{"quick_grenade"}; // [mod]
+constexpr auto dossier_sv = bstone::StringView{"dossier"}; // [mod]
 
 struct InBindingIdNameToIdMapItem
 {
@@ -1434,6 +1474,9 @@ constexpr InBindingIdNameToIdMapItem in_binding_id_name_to_id_map[] =
 	InBindingIdNameToIdMapItem{next_weapon_sv, e_bi_cycle_next_weapon},
 
 	InBindingIdNameToIdMapItem{screenshot_sv, e_bi_take_screenshot},
+	InBindingIdNameToIdMapItem{quick_pistol_sv, e_bi_quick_pistol}, // [mod]
+	InBindingIdNameToIdMapItem{quick_grenade_sv, e_bi_quick_grenade}, // [mod]
+	InBindingIdNameToIdMapItem{dossier_sv, e_bi_dossier}, // [mod]
 };
 
 BindingId in_binding_name_to_id(bstone::StringView name_sv)

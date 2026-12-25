@@ -159,7 +159,7 @@ def stack(lv, m, x, y, kind=1, high=1, wall=1):
     """2 x 1 container; high = 2 for a stack"""
     lv.wall(x, y, x + 1, y, wall)
     for k in range(high):
-        m.piece(f'cont{(kind + k - 1) % 2 + 1}', (x, y + 1), (1, 0), (0, -1), z=k * .96)
+        m.piece(f'cont{(kind + k - 1) % 2 + 1}', (x, y), (1, 0), (0, -1), z=k * .96)
 
 
 def tank(lv, m, x, y, wall=1):

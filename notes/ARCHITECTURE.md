@@ -11,6 +11,8 @@ All the logic of the mod is in a few new files:
 | `engine/src/bstone/src/bstone_mod_shop.cpp` | Terminal screens: shop between floors, end of floor report, briefing, developer menu |
 | `engine/src/bstone/src/bstone_mod_world.cpp` | Creatures and mechanics of the new levels: dogs, drones, rats, forklift, Navigation Officer, Goldfire and boss, passages between levels, oxygen, micrometeoroids, relays, ambient sounds |
 | `engine/src/bstone/src/bstone_mod_menu.cpp` | High definition menu. `3d_menu.cpp` describes the screen in `MenuView`, this file draws it. Images: `tools/blender/menu_art.py`, `tools/artgen/gen_menu.py` |
+| `engine/src/bstone/src/bstone_mod_story.cpp` | High definition screens outside the menu: introduction, dossier, debrief, field manual, briefing, death, game over, ending, loading, pause, map (Tab), elevator, shop and report. Each screen is a function that draws one frame. Images: `tools/blender/story_art.py`. To test a single screen: `BSTONE_MOD_STORY_TEST=debrief\|outro\|gameover\|dossier\|manual\|report\|brief0..7` |
+| `engine/src/bstone/src/bstone_mod_paint.h` | Fonts and drawing helpers shared by the menu and the screens |
 | `engine/src/bstone/src/bstone_mod_portrait.cpp` | Blake's backlit figure in the menu, computed from the portrait in the player's data |
 | `engine/src/bstone/src/bstone_mod_mesh.cpp` | 3D models in the map and tall halls (shuttle, hangar) |
 | `engine/src/bstone/src/bstone_mod_flight.cpp` | Shuttle flight minigame (Hangar → Docking bay) |

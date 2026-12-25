@@ -51,7 +51,7 @@ enum mm_labels
 	MM_BLANK2,
 	MM_BLAKE_STONE_SAGA,
 	MM_READ_THIS,
-	MM_ORDERING_INFO,
+	MM_DOSSIER, // [mod] in place of ORDERING INFO
 	MM_LOGOFF,
 }; // mm_labels
 

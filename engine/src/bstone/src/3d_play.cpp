@@ -344,7 +344,7 @@ void cycle_weapon(
 			}
 		}
 
-		for (auto slot = 0; slot < 5; ++slot)
+		for (auto slot = 0; slot < 6; ++slot)
 		{
 			if (bstone_mod::weapon_slot_available(slot))
 			{
@@ -365,6 +365,7 @@ void cycle_weapon(
 		}
 
 		const auto next = sequence[(position + direction + count) % count];
+		bstone_mod::note_weapon_cycle();
 
 		if (next >= 100)
 		{
@@ -499,6 +500,28 @@ void PollKeyboardButtons()
 		in_reset_binding_state(e_bi_cycle_next_weapon);
 
 		cycle_next_weapon();
+	}
+
+	// [mod] quick selection
+	if (bstone_mod::mod_weapons_available() && !Keyboard[ScanCode::sc_backspace])
+	{
+		static auto was_pistol = false;
+		static auto was_grenade = false;
+		const auto is_pistol = in_is_binding_pressed(e_bi_quick_pistol);
+		const auto is_grenade = in_is_binding_pressed(e_bi_quick_grenade);
+
+		if (is_pistol && !was_pistol)
+		{
+			bstone_mod::quick_pistol();
+		}
+
+		if (is_grenade && !was_grenade)
+		{
+			bstone_mod::quick_grenade();
+		}
+
+		was_pistol = is_pistol;
+		was_grenade = is_grenade;
 	}
 }
 
@@ -1006,6 +1029,17 @@ void CheckKeys()
 	//
 	// pause key weirdness can't be checked as a scan code
 	//
+	if (in_is_binding_pressed(e_bi_pause) && bstone_mod::story_available()) // [mod]
+	{
+		sd_pause_scene_sfx(true);
+		sd_pause_music(true);
+		bstone_mod::run_pause_screen();
+		sd_pause_scene_sfx(false);
+		sd_pause_music(false);
+		Paused = false;
+		return;
+	}
+
 	if (in_is_binding_pressed(e_bi_pause))
 	{
 		const auto old_vid_is_hud = vid_is_hud;
@@ -1177,6 +1211,19 @@ void CheckKeys()
 		sd_pause_scene_sfx(false);
 	}
 
+	if (in_is_binding_pressed(e_bi_dossier) && !Keyboard[ScanCode::sc_backspace] && bstone_mod::story_available()) // [mod]
+	{
+		sd_pause_scene_sfx(true);
+		bstone_mod::run_dossier_screen();
+		sd_pause_scene_sfx(false);
+		const auto old_loadedgame = loadedgame;
+		loadedgame = false;
+		DrawPlayScreen(false);
+		loadedgame = old_loadedgame;
+		in_clear_mouse_deltas();
+		CalcTics();
+	}
+
 	if (Keyboard[ScanCode::sc_back_quote])
 	{
 		Keyboard[ScanCode::sc_back_quote] = 0;
@@ -1317,6 +1364,12 @@ char Computing[] = {"Computing..."};
 
 void PopupAutoMap(bool is_shift_pressed)
 {
+	if (bstone_mod::story_available()) // [mod]
+	{
+		bstone_mod::run_map_screen();
+		return;
+	}
+
 	vid_is_hud = true;
 
 	ThreeDRefresh();
@@ -2185,6 +2238,11 @@ void PlayLoop()
 
 		// Display first-time instructions.
 		//
+		if (ShowQuickMsg && bstone_mod::story_available()) // [mod] the 1993 hints no longer apply'
+		{
+			ShowQuickMsg = false;
+		}
+
 		if (ShowQuickMsg)
 		{
 			ShowQuickInstructions();

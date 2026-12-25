@@ -25,7 +25,11 @@ Checksums: [SHA256SUMS.txt](docs/download/SHA256SUMS.txt).
 - A new opening level for every mission: city street, docking bay, abandoned station, freight yard, cargo ship, satellite hull.
 - The hangar mission, where you steal a ship, and Villa Goldfire, the final chapter.
 - Stealth: patrols, cameras, alarms, informants and traitors.
-- Faster weapons with muzzle flashes, and a heavy pistol with strong recoil.
+- A story told from start to finish: new introduction, mission briefings, debriefs and ending.
+- A torn dossier to rebuild. Every piece you find can be read at any time, and tells you something useful about Goldfire.
+- Faster weapons with muzzle flashes, and a heavy pistol with strong recoil. A strip shows the next weapon when you switch; X draws the silenced pistol, G throws a grenade.
+- New floor plan, elevator panel, shop and field manual, in the same modern style as the menu.
+- Marks on the floor in front of secret passages. If you prefer to find them on your own: OPTIONS > EXTRAS > SHOW SECRET PASSAGES.
 - Choose the mission and the floor from the menu. To open every floor: OPTIONS > EXTRAS > ALL FLOORS UNLOCKED.
 - The original floors keep their 1993 maps, enemies and secrets.
 
@@ -33,6 +37,7 @@ Checksums: [SHA256SUMS.txt](docs/download/SHA256SUMS.txt).
 |---|---|
 | ![Street](docs/img/entrance.jpg) | ![Station](docs/img/metro.jpg) |
 | ![Villa](docs/img/villa.jpg) | ![Menu](docs/img/menu.jpg) |
+| ![Introduction](docs/img/story.jpg) | ![Dossier](docs/img/dossier.jpg) |
 
 ## Build from source
 

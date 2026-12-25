@@ -143,6 +143,74 @@ void unlock_start_floors();
 MenuView& menu_view();
 void menu_view_begin();
 void menu_view_settle(); // finishes the animations on screens that then stay still
+double portrait_ready_at();
+
+// The story (bstone_mod_story.cpp): introduction, dossier, debriefs, manual, death and ending
+bool story_available();         // needs the hardware renderer with the full view
+bool ui_layer_hidden();         // the 320x200 layer is not drawn
+void hide_ui_layer(bool is_hidden);
+void story_loading(int kind);  // 0 = floor, 1 = saved game, 2 = saving
+//         // loading card, stays until story_loading_end()
+void story_loading_end();
+bool story_active();            // a story screen is showing
+void build_story_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out);
+void run_story_intro(bool from_menu);
+void run_story_outro();
+void run_dossier_screen();
+void run_mission_debrief(int episode, int missions_done);
+void run_field_manual();
+void run_story_briefing(int episode, const std::string& missing);
+void run_death_screen(int lives_left);
+bool run_question(const char* text, bool is_yes_first);               // yes or no, over the game or over black
+void run_pause_screen();                          // P: the game frozen under the card
+void run_map_screen();                            // Tab: floor map and results
+int run_elevator_screen();                        // floor choice: -1 to stay
+std::vector<std::string> floor_names(int episode); // floor names of a mission, by index
+
+struct ShopView
+{
+	struct Row
+	{
+		std::string name;
+		std::string info;
+		std::string icon;
+		int price;
+		int state; // 0 can be bought, 1 already owned, 2 not needed
+	};
+
+	int credits = 0;
+	int health = 0;
+	int selected = 0;
+	std::string status;
+	bool is_bad = false;
+	std::vector<Row> rows;
+};
+
+struct ReportView
+{
+	std::string over;
+	std::vector<std::pair<std::string, std::string>> lines;
+	int shown = 0;
+	double rating_age = -1.0;
+	std::string rating;
+	std::string note;
+	int score = 0;
+	int tone = 0; // 0 gold, 1 green, 2 red
+};
+
+void begin_data_screen();
+void end_data_screen();
+void show_shop(const ShopView& view);
+void show_report(const ReportView& view);
+void run_game_over(int score);
+bool villa_finished();          // the game ended on the roof of the villa
+int dossier_pieces();           // one bit per mission
+
+// Quick weapon selection
+void quick_pistol();            // silenced pistol; again = previous weapon
+void quick_grenade();           // throws a grenade at once and goes back to the previous weapon
+void note_weapon_cycle();       // shows the weapon strip
+
 void build_menu_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out);
 
 struct FloorDecal
@@ -151,6 +219,7 @@ struct FloorDecal
 	int tex;
 	bool is_ceiling = false;
 	bool is_overlay = false;  // drawing above the floor (puddles, carpets): backgrounds are called fl_*
+	bool is_secret = false;   // line in front of a secret passage: can be turned off in EXTRAS
 };
 
 const std::vector<FloorDecal>& floor_decals();
@@ -179,6 +248,7 @@ struct LevelMesh
 const LevelMesh& level_mesh();
 void load_level_mesh(int global_index);
 void apply_mesh_blocks();
+bool mesh_tile_taken(int x, int y); // tile taken by a model (engines, clamps, furniture)
 bool wall_side_hidden(int x, int y, int side); // side: 0 north, 1 east, 2 south, 3 west
 float mesh_lift(const std::string& tag);
 bool line_hits_glass(double x0, double y0, double x1, double y1); // glass: you can see through it, not shoot
@@ -244,6 +314,7 @@ std::string get_mod_dir();
 
 // Name of the place and floor for mod levels (nullptr = original level).
 const char* mod_level_location();
+std::string mod_level_place();   // name of place and floor, for classic levels too
 const char* mod_level_floor_label();
 bool mod_level_has_elevator_shortcut();
 // End of mission: 0 = nothing, 1 = go to the hangar (mapon already set),

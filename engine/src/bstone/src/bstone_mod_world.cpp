@@ -746,7 +746,8 @@ void think_goldfire(objtype* ob)
 			{
 				ob->ammo = mk_beast;
 				ob->flags |= FL_SHOOTABLE | FL_SOLID | FL_ATTACKMODE;
-				ob->hitpoints = static_cast<std::int16_t>(hp_scaled(1700));
+				// each dossier piece read takes away 5% of his strength: we know what the serum does not heal
+				ob->hitpoints = static_cast<std::int16_t>(hp_scaled(1700) * (20 - dossier_count()) / 20);
 				ob->flags2 = 0;
 				ob->angle = 60;
 				ob->dir = nodir;

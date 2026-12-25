@@ -467,7 +467,11 @@ void CheckWeaponChange()
 				gamestate.weapon = static_cast<std::int8_t>(i);
 				gamestate.chosenweapon = static_cast<std::int8_t>(i);
 
-				DISPLAY_TIMED_MSG(WeaponAvailMsg, MP_WEAPON_AVAIL, MT_GENERAL);
+				if (!bstone_mod::fullview_active()) // [mod] the weapon strip already says it
+				{
+					DISPLAY_TIMED_MSG(WeaponAvailMsg, MP_WEAPON_AVAIL, MT_GENERAL);
+				}
+
 				DrawWeapon();
 				return;
 			}
@@ -4341,6 +4345,15 @@ int ps_input_floor()
 int InputFloor()
 {
 	const auto& assets_info = get_assets_info();
+
+	if (assets_info.is_aog() && bstone_mod::story_available()) // [mod]
+	{
+		const auto old_hud = vid_is_hud;
+		vid_is_hud = true;
+		VW_FadeOut();
+		vid_is_hud = old_hud;
+		return bstone_mod::run_elevator_screen();
+	}
 
 	if (assets_info.is_aog())
 	{

@@ -19,6 +19,8 @@ SPDX-License-Identifier: GPL-2.0-or-later
 #include <algorithm>
 #include <iostream>
 
+#include "bstone_mod.h"
+#include "SDL_stdinc.h"
 #include "audio.h"
 #include "id_ca.h"
 #include "id_heads.h"
@@ -1042,6 +1044,18 @@ void PreDemo()
 {
 	if (gp_no_intro_outro() || gp_no_screens())
 	{
+		return;
+	}
+
+	// [mod] introduction of the mod instead of the 1993 logos and animations
+	if (bstone_mod::story_available())
+	{
+		if (SDL_getenv("BSTONE_MOD_AUTOSTART") == nullptr)
+		{
+			sd_start_music(TITLE_LOOP_MUSIC);
+			bstone_mod::run_story_intro(false);
+		}
+
 		return;
 	}
 

@@ -241,6 +241,25 @@ private:
 		play_effect_gain("shop_buy", 0.7F, 0.0F);
 	}
 
+	void show_hd()
+	{
+		auto v = ShopView{};
+		v.credits = st_.credits;
+		v.health = gamestate.health;
+		v.selected = sel_;
+		v.status = status_time_ > 0.0 ? status_ : std::string{};
+		v.is_bad = status_.rfind("PURCHASED", 0) != 0;
+
+		for (const auto& it : items_)
+		{
+			const auto* icon = it.id == it_grenades ? "icon_grenade" : it.id == it_bolts ? "icon_crossbow" : (it.id == it_shells || it.id == it_shotgun) ? "icon_shotgun" :
+				(it.id == it_cells || it.id == it_railgun) ? "icon_rail" : it.id == it_big_mag ? "icon_pistol" : "";
+			v.rows.push_back(ShopView::Row{it.name, it.info, icon, it.price, owned(it) ? 1 : (usable(it) ? 0 : 2)});
+		}
+
+		show_shop(v);
+	}
+
 	void render()
 	{
 		std::fill(fb_.begin(), fb_.end(), c_bg_);
@@ -351,6 +370,12 @@ void Shop::run()
 	auto prev_down = true;
 	auto prev_buy = true;
 	auto done = false;
+	const auto is_hd = story_available();
+
+	if (is_hd)
+	{
+		begin_data_screen();
+	}
 
 	while (!done)
 	{
@@ -362,8 +387,8 @@ void Shop::run()
 		in_handle_events();
 		in_clear_mouse_deltas();
 
-		const auto up = Keyboard[ScanCode::sc_up_arrow] || Keyboard[ScanCode::sc_w];
-		const auto down = Keyboard[ScanCode::sc_down_arrow] || Keyboard[ScanCode::sc_s];
+		const auto up = Keyboard[ScanCode::sc_up_arrow] || Keyboard[ScanCode::sc_w] || Keyboard[ScanCode::sc_mouse_wheel_up];
+		const auto down = Keyboard[ScanCode::sc_down_arrow] || Keyboard[ScanCode::sc_s] || Keyboard[ScanCode::sc_mouse_wheel_down];
 		const auto do_buy = Keyboard[ScanCode::sc_return] || Keyboard[ScanCode::sc_control] || Keyboard[ScanCode::sc_mouse_left];
 
 		if (up && !prev_up)
@@ -392,8 +417,15 @@ void Shop::run()
 			done = true;
 		}
 
-		render();
-		present();
+		if (is_hd)
+		{
+			show_hd();
+		}
+		else
+		{
+			render();
+			present();
+		}
 
 		const auto spent = SDL_GetTicks() - now;
 
@@ -403,6 +435,7 @@ void Shop::run()
 		}
 	}
 
+	end_data_screen();
 	IN_ClearKeysDown();
 	vid_is_hud = old_hud;
 }
@@ -603,6 +636,13 @@ void Report::run(const FloorReport& r)
 	auto shown = 0;
 	auto done = false;
 	auto played_rating = false;
+	auto rating_t = 0.0;
+	const auto is_hd = story_available();
+
+	if (is_hd)
+	{
+		begin_data_screen();
+	}
 
 	while (!done)
 	{
@@ -625,9 +665,25 @@ void Report::run(const FloorReport& r)
 		if (show_rating && !played_rating)
 		{
 			played_rating = true;
+			rating_t = t;
 			play_effect_gain("shop_buy", 0.7F, 0.0F);
 		}
 
+		if (is_hd)
+		{
+			auto v = ReportView{};
+			v.over = "MISSION " + std::to_string(r.episode + 1) + "  /  " + r.floor_label;
+			v.lines = lines;
+			v.shown = shown;
+			v.rating_age = show_rating ? t - rating_t : -1.0;
+			v.rating = rating;
+			v.note = rating_note;
+			v.score = score;
+			v.tone = rating_color == c_green_ ? 1 : (rating_color == c_red_ ? 2 : 0);
+			show_report(v);
+		}
+		else
+		{
 		std::fill(fb_.begin(), fb_.end(), c_bg_);
 
 		for (auto y = 0; y < sh; y += 3)
@@ -678,6 +734,7 @@ void Report::run(const FloorReport& r)
 
 		text(160, 178, "PRESS ENTER TO CONTINUE", c_dim_, 2, 1);
 		present();
+		}
 
 		if (t > 0.6 && (Keyboard[ScanCode::sc_return] || Keyboard[ScanCode::sc_escape] || Keyboard[ScanCode::sc_space]))
 		{
@@ -701,6 +758,7 @@ void Report::run(const FloorReport& r)
 		}
 	}
 
+	end_data_screen();
 	IN_ClearKeysDown();
 	vid_is_hud = old_hud;
 }
@@ -733,7 +791,7 @@ const BriefingText briefings[8] = {
 	{"OPERATION HIGH TIDE", {
 		"THE INSTITUTE WAS A SHOP WINDOW. ITS SHUTTLES",
 		"FLY THE SPECIMENS TO THE FLOATING FORTRESS, A",
-		"PRIVATE ARMY BASE ANCHORED OFF THE COAST.",
+		"PRIVATE ARMY BASE IN ORBIT.",
 		"",
 		"YOU STOLE ONE OF THOSE SHUTTLES. THEY THINK YOU",
 		"ARE A DELIVERY. KEEP IT THAT WAY AS LONG AS YOU CAN.",
@@ -1076,6 +1134,12 @@ void run_briefing(int episode, int dossier_count)
 {
 	if (SDL_getenv("BSTONE_MOD_NO_SHOP") != nullptr || !get_assets_info().is_aog())
 	{
+		return;
+	}
+
+	if (story_available())
+	{
+		run_story_briefing(episode, missing_missions);
 		return;
 	}
 

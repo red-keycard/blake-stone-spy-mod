@@ -345,6 +345,7 @@ set(BSTONE_LEGACY_SOURCES
 	src/bstone_mod_world.cpp
 	src/bstone_mod_mesh.cpp
 	src/bstone_mod_menu.cpp
+	src/bstone_mod_story.cpp
 	src/bstone_mod_portrait.cpp
 	src/bstone_mod_shop.cpp
 	src/an_codes.h

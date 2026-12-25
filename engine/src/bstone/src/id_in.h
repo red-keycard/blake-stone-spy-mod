@@ -252,6 +252,10 @@ enum BindingId
 
 	e_bi_take_screenshot,
 
+	e_bi_quick_pistol, // [mod]
+	e_bi_quick_grenade, // [mod]
+	e_bi_dossier, // [mod]
+
 	e_bi_last_entry,
 };
 
@@ -264,6 +268,7 @@ using Bindings = Binding[k_max_bindings];
 extern Bindings in_bindings;
 
 void in_set_default_bindings();
+void in_set_missing_mod_bindings(); // [mod] new keys for those who already have a configuration
 
 struct CursorInfo
 {

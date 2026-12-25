@@ -1835,7 +1835,14 @@ try {
 	param.display_mode.refresh_rate = vid_cfg_get_refresh_rate();
 	R3rUtils::set_window_mode(window, param);
 	R3rUtils::set_fullscreen_mode_cvar_from_window(window);
-	if (vid_cfg_get_window_mode() != WindowMode::fake_fullscreen)
+	if (vid_cfg_get_window_mode() == WindowMode::windowed)
+	{
+		// [mod] in windowed mode the window size counts: the monitor size pushed the picture past the edges
+		const auto window_size = window.get_size();
+		vid_cfg_set_width(window_size.width);
+		vid_cfg_set_height(window_size.height);
+	}
+	else if (vid_cfg_get_window_mode() != WindowMode::fake_fullscreen)
 	{
 		const sys::DisplayMode window_display_mode = window.get_display_mode();
 		vid_cfg_set_width(window_display_mode.width);
@@ -5016,7 +5023,7 @@ void HwVideo::draw_mod_floor_decals(R3rCmdBufferUPtr& command_buffer)
 		const auto& d = decals[static_cast<std::size_t>(i)];
 		auto u_max = 1.0F;
 		auto v_max = 1.0F;
-		textures[static_cast<std::size_t>(i)] = get_mod_hd_texture(d.tex, u_max, v_max);
+		textures[static_cast<std::size_t>(i)] = d.is_secret && !gp_secret_marks() ? nullptr : get_mod_hd_texture(d.tex, u_max, v_max);
 		const auto x0 = static_cast<float>(d.x);
 		const auto y0 = static_cast<float>(d.y);
 		auto* v = &vertices[static_cast<std::size_t>(4 * i)];
@@ -5787,6 +5794,7 @@ try {
 
 	// Draw 2D (UI, menu, etc.).
 	//
+	if (!bstone_mod::ui_layer_hidden()) // [mod] the old status bar is not visible under the story screens
 	{
 		if (vid_is_hud)
 		{
@@ -5840,7 +5848,7 @@ try {
 	}
 
 	// [mod] HD layer above the scene and above the 320x200 layer
-	if ((vid_is_hud && bstone_mod::fullview_wanted() && bstone_mod::hd_overlay_frame()) || bstone_mod::flight_hands().active || bstone_mod::menu_view().active)
+	if ((vid_is_hud && bstone_mod::fullview_wanted() && bstone_mod::hd_overlay_frame()) || bstone_mod::flight_hands().active || bstone_mod::menu_view().active || bstone_mod::story_active())
 	{
 		draw_mod_hd(command_buffer);
 	}
@@ -5888,7 +5896,7 @@ try {
 		// Draw the quad.
 		//
 		{
-			const auto index_offset = (vid_cfg_is_ui_stretched() || is_draw_3d_ || bstone_mod::menu_view().active
+			const auto index_offset = (vid_cfg_is_ui_stretched() || is_draw_3d_ || bstone_mod::menu_view().active || bstone_mod::story_active()
 				?
 				r2_stretched_index_offset_
 				:

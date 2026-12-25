@@ -1,2 +1,2 @@
-db0f97f2fc538ff158a838c17c574f11a1b0a003cb92cba5ad3805b655bfc4ab  blake-stone-spy-mod-linux.run
-5cd7facbf1cf5c91a9024ddaf114251007b8e13fe5710d276a71798a7e51a67b  blake-stone-spy-mod-windows-setup.exe
+3dc45ef0214298fdaecf52acbb2c5a5a1bfe2c9357e75549ecf93b8ae0a8cdd8  blake-stone-spy-mod-linux.run
+45c580fd7569b2af4546371bcdf1cc84da391d77098b8cafa789732f8eb0e03e  blake-stone-spy-mod-windows-setup.exe

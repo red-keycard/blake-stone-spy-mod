@@ -3099,6 +3099,9 @@ void DrawPlayScreen(
 		VW_FadeOut();
 	}
 
+	bstone_mod::story_loading_end(); // [mod]
+	bstone_mod::hd_hide_until_refresh(); // [mod] no interface over the black screen
+
 	WindowW = 253;
 	WindowH = 8;
 	fontnumber = 2;
@@ -3119,7 +3122,7 @@ void DrawPlayScreen(
 
 	if (InitInfoMsg)
 	{
-		DISPLAY_MSG("R.E.B.A.\rAGENT: BLAKE STONE\rALL SYSTEMS READY.", MP_max_val, MT_NOTHING);
+		DISPLAY_MSG("BRITISH INTELLIGENCE\rAGENT: BLAKE STONE\rYOU ARE ON YOUR OWN.", MP_max_val, MT_NOTHING);
 	}
 	else
 	{
@@ -3212,7 +3215,9 @@ void Warped()
 
 void Died()
 {
+	const auto is_modern = bstone_mod::story_available(); // [mod]
 	vid_is_hud = true;
+	bstone_mod::hide_ui_layer(is_modern);
 
 	const std::uint8_t DEATHROTATE = 2;
 
@@ -3230,15 +3235,22 @@ void Died()
 	//
 	FinishPaletteShifts();
 
-	bstone::GenericFizzleFX fizzle_fx(
-		0x17,
-		true);
+	if (is_modern)
+	{
+		bstone_mod::run_death_screen(gamestate.lives - 1); // [mod] the old status bar stays hidden until the floor starts again
+	}
+	else
+	{
+		bstone::GenericFizzleFX fizzle_fx(
+			0x17,
+			true);
 
-	fizzle_fx.initialize(gp_vanilla_fizzle_fx());
+		fizzle_fx.initialize(gp_vanilla_fizzle_fx());
 
-	static_cast<void>(fizzle_fx.present());
+		static_cast<void>(fizzle_fx.present());
 
-	IN_UserInput(100);
+		IN_UserInput(100);
+	}
 
 	sd_wait_sound_done();
 	StopMusic();
@@ -3278,6 +3290,15 @@ void Died()
 // --------------------------------------------------------------------------
 void LoseScreen()
 {
+	if (bstone_mod::story_available()) // [mod]
+	{
+		StopMusic();
+		bstone_mod::run_game_over(gamestate.score);
+		screenfaded = true;
+		IN_ClearKeysDown();
+		return;
+	}
+
 	PresenterInfo pi;
 
 	VW_FadeOut();
@@ -3460,14 +3481,17 @@ restartgame:
 
 		if (died && pickquick)
 		{
+			const auto is_modern = bstone_mod::story_available(); // [mod]
 			char string[] = "  Auto Quick Load?  ";
 
 			WindowX = WindowY = 0;
 			WindowW = 320;
 			WindowH = 152;
 
-			if (Confirm(string))
+			if (Confirm(is_modern ? "LOAD YOUR LAST QUICK SAVE?\nNO: THE FLOOR STARTS AGAIN" : string))
 			{
+				extern bool confirm_yes_once;
+				confirm_yes_once = is_modern; // [mod] one question is enough
 				playstate = ex_stillplaying;
 				DrawPlayBorder();
 				VW_UpdateScreen();
@@ -3534,6 +3558,7 @@ restartgame:
 			StartMusic(false);
 		}
 
+		bstone_mod::hide_ui_layer(false); // [mod]
 		PlayLoop();
 		died = false;
 
@@ -3569,6 +3594,7 @@ restartgame:
 			bstone_mod::run_mission_report(); // [mod] agent report on the floor just left
 			bstone_mod::run_shop(); // [mod] supply terminal between floors
 		case ex_warped:
+			bstone_mod::hide_ui_layer(bstone_mod::story_available()); // [mod]
 			ClearMemory();
 // FIXME
 #if 0
@@ -3604,6 +3630,7 @@ restartgame:
 				}
 
 				LoseScreen();
+				bstone_mod::hide_ui_layer(false); // [mod]
 			}
 
 
@@ -3664,7 +3691,7 @@ restartgame:
 
 			ClearMemory();
 
-			if (playstate == ex_victorious)
+			if (playstate == ex_victorious && !bstone_mod::story_available()) // [mod]
 			{
 				fontnumber = 1;
 				CA_CacheGrChunk(STARTFONT + 1);
@@ -3690,7 +3717,17 @@ restartgame:
 			Score = std::to_string(gamestate.score);
 			piStringTable[0] = Score.c_str();
 
-			if (playstate == ex_victorious)
+			if (playstate == ex_victorious && bstone_mod::story_available()) // [mod] the ending of the mod
+			{
+				if (bstone_mod::villa_finished())
+				{
+					sd_start_music(TITLE_LOOP_MUSIC);
+					bstone_mod::run_story_outro();
+				}
+
+				NewViewSize();
+			}
+			else if (playstate == ex_victorious)
 			{
 				if (!assets_info.is_ps())
 				{

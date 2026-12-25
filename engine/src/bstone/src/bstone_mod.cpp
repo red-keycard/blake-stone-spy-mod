@@ -93,6 +93,7 @@ int presents_without_refresh = 100;
 void note_3d_refresh()
 {
 	refresh_since_present = true;
+	story_loading_end();
 }
 
 void hd_hide_until_refresh()
@@ -1239,6 +1240,78 @@ void select_mod_weapon(ModWeapon weapon)
 	}
 }
 
+// --------------------------------------------------------------------------
+// Quick selection and weapon strip
+// --------------------------------------------------------------------------
+
+// weapons as numbers: 0..4 the engine ones, 100 + slot the mod ones (as in cycle_weapon)
+int last_weapon_id = 0;        // weapon held in the previous frame
+int previous_weapon_id = -1;   // the previous one, to go back to it
+int grenade_return_id = -1;    // grenade thrown on the fly: weapon to go back to
+double weapon_strip_at = -10.0;
+bool quick_draw = false;       // the pistol is drawn faster
+
+int current_weapon_id()
+{
+	const auto slot = bstone_mod::active_weapon_slot();
+	return slot >= 0 ? 100 + slot : static_cast<int>(gamestate.weapon);
+}
+
+void set_engine_weapon(int w)
+{
+	select_mod_weapon(ModWeapon::none);
+
+	if (gamestate.weapon != w)
+	{
+		gamestate.weapon = static_cast<std::int8_t>(w);
+		gamestate.chosenweapon = static_cast<std::int8_t>(w);
+		draw_progress = 0.0;
+		DrawWeapon();
+	}
+}
+
+bool weapon_id_usable(int id)
+{
+	if (id >= 100)
+	{
+		return bstone_mod::weapon_slot_available(id - 100);
+	}
+
+	return id >= 0 && (gamestate.weapons & gamestate.useable_weapons & (1 << id)) != 0;
+}
+
+void set_weapon_id(int id)
+{
+	if (!weapon_id_usable(id))
+	{
+		id = wp_autocharge;
+	}
+
+	if (id >= 100)
+	{
+		bstone_mod::select_weapon_slot(id - 100);
+	}
+	else
+	{
+		set_engine_weapon(id);
+	}
+}
+
+// empty magazine: the silenced pistol comes up by itself
+bool switch_to_pistol()
+{
+	if (!gp_auto_pistol() || current_weapon_id() == wp_autocharge)
+	{
+		return false;
+	}
+
+	set_engine_weapon(wp_autocharge);
+	quick_draw = true;
+	weapon_strip_at = SDL_GetTicks() / 1000.0;
+	log_line("empty magazine: switching to the pistol");
+	return true;
+}
+
 void knife_strike()
 {
 	auto* target = bstone_mod_find_target(1.6);
@@ -2027,7 +2100,34 @@ void update_mod_weapons(double dt, double moved)
 		select_mod_weapon(ModWeapon::none);
 	}
 
-	draw_progress = std::min(1.0, draw_progress + (dt / 0.22));
+	draw_progress = std::min(1.0, draw_progress + (dt / (quick_draw ? 0.08 : 0.22)));
+
+	if (draw_progress >= 1.0)
+	{
+		quick_draw = false;
+	}
+
+	// weapon changed: show the strip, and reload if the magazine was left empty
+	{
+		const auto id = current_weapon_id();
+
+		if (id != last_weapon_id)
+		{
+			if (last_weapon_id >= 0 && grenade_return_id < 0)
+			{
+				previous_weapon_id = last_weapon_id;
+				weapon_strip_at = SDL_GetTicks() / 1000.0;
+			}
+
+			last_weapon_id = id;
+			const auto kind = current_ammo_kind();
+
+			if (kind >= 0 && ammo_mag[kind] == 0)
+			{
+				start_reload(kind);
+			}
+		}
+	}
 	rail_beam = std::max(0.0, rail_beam - dt);
 
 	// sway while walking
@@ -2107,6 +2207,11 @@ void update_mod_weapons(double dt, double moved)
 			if (weapon_time >= crossbow_reload_time || (crossbow_bolts == 0 && weapon_time >= crossbow_fired_time))
 			{
 				weapon_time = crossbow_bolts > 0 ? -1.0 : 1000.0;
+
+				if (crossbow_bolts == 0)
+				{
+					switch_to_pistol();
+				}
 			}
 			break;
 
@@ -2137,7 +2242,7 @@ void update_mod_weapons(double dt, double moved)
 			{
 				weapon_time = -1.0;
 
-				if (ammo_mag[ak_shells] == 0)
+				if (ammo_mag[ak_shells] == 0 && !switch_to_pistol())
 				{
 					start_reload(ak_shells);
 				}
@@ -2177,7 +2282,7 @@ void update_mod_weapons(double dt, double moved)
 			{
 				weapon_time = -1.0;
 
-				if (ammo_mag[ak_rail] == 0)
+				if (ammo_mag[ak_rail] == 0 && !switch_to_pistol())
 				{
 					start_reload(ak_rail);
 				}
@@ -2221,7 +2326,7 @@ void update_mod_weapons(double dt, double moved)
 			{
 				weapon_time = -1.0;
 
-				if (ammo_mag[ak_rotary] == 0)
+				if (ammo_mag[ak_rotary] == 0 && !switch_to_pistol())
 				{
 					start_reload(ak_rotary);
 				}
@@ -2247,6 +2352,14 @@ void update_mod_weapons(double dt, double moved)
 			if (weapon_time >= grenade_duration)
 			{
 				weapon_time = -1.0;
+
+				if (grenade_return_id >= 0 || grenades == 0)
+				{
+					const auto back = grenade_return_id >= 0 ? grenade_return_id : previous_weapon_id;
+					grenade_return_id = -1;
+					set_weapon_id(back);
+					quick_draw = true;
+				}
 			}
 			break;
 
@@ -3640,8 +3753,9 @@ void on_frame()
 				{
 					if ((ob->flags & FL_SHOOTABLE) != 0 && ob->obclass >= rentacopobj && ob->obclass <= swatobj)
 					{
-						std::fprintf(stderr, "[mod] actor t=%.1f cls=%d tile=%d,%d dir=%d dist=%.2f spd=%.4f flags=%08x think=%p\n",
+						std::fprintf(stderr, "[mod] actor t=%.1f cls=%d tile=%d,%d dir=%d dist=%.2f spd=%.4f solid=%d flags=%08x think=%p\n",
 							floor_report.time, ob->obclass, ob->tilex, ob->tiley, ob->dir, ob->distance, ob->speed,
+							static_cast<int>((tilemap[ob->tilex][ob->tiley] != 0 && (tilemap[ob->tilex][ob->tiley] & 0x80) == 0) || mesh_tile_taken(ob->tilex, ob->tiley)),
 							static_cast<unsigned>(ob->flags), reinterpret_cast<void*>(ob->state ? ob->state->think : nullptr));
 					}
 				}
@@ -3725,6 +3839,21 @@ void on_frame()
 	do_autosave_if_pending(dt);
 
 	{
+		// test: Blake dies after a few seconds (BSTONE_MOD_DIE_TEST=seconds)
+		if (const auto* die = SDL_getenv("BSTONE_MOD_DIE_TEST"))
+		{
+			static auto die_time = 0.0;
+			die_time += dt;
+
+			if (die_time > std::atof(die) && playstate == ex_stillplaying)
+			{
+				die_time = 0.0;
+				gamestate.health = 0;
+				playstate = ex_died;
+				return;
+			}
+		}
+
 		// test: mission victory after a few seconds (BSTONE_MOD_WIN_TEST)
 		static auto win_test_time = 0.0;
 		static auto win_test_done = false;
@@ -4254,6 +4383,51 @@ std::string get_mod_dir()
 	return mod_dir;
 }
 
+void note_weapon_cycle()
+{
+	weapon_strip_at = SDL_GetTicks() / 1000.0;
+}
+
+void quick_pistol()
+{
+	if (current_weapon_id() == wp_autocharge)
+	{
+		set_weapon_id(previous_weapon_id);
+	}
+	else
+	{
+		set_engine_weapon(wp_autocharge);
+	}
+
+	quick_draw = true;
+}
+
+void quick_grenade()
+{
+	if (mod_weapon == ModWeapon::grenade)
+	{
+		return; // already in hand: throw it with the fire button
+	}
+
+	if (grenades <= 0)
+	{
+		play_named("crossbow_dry", 0.6F);
+		DisplayInfoMsg("NO GRENADES LEFT", MP_WEAPON_AVAIL, DISPLAY_MSG_STD_TIME, MT_GENERAL);
+		return;
+	}
+
+	if (weapon_time >= 0.0 && mod_weapon != ModWeapon::none)
+	{
+		return; // already using a weapon
+	}
+
+	grenade_return_id = current_weapon_id();
+	select_mod_weapon(ModWeapon::grenade);
+	draw_progress = 1.0;
+	weapon_time = 0.0;
+	weapon_hit_done = false;
+}
+
 bool mod_weapons_available()
 {
 	return bstone_mod_is_aog();
@@ -4285,14 +4459,48 @@ void select_weapon_slot(int slot)
 }
 
 
+std::string dossier_path()
+{
+	return get_profile_dir() + "bstone_mod_dossier.txt";
+}
+
+// the pieces found stay in the file across all games, so you can go back for the ones left behind
+int load_dossier()
+{
+	auto mask = 0;
+
+	if (auto* file = open_file(dossier_path(), "rb"))
+	{
+		if (std::fscanf(file, "DOSSIER %d", &mask) != 1)
+		{
+			mask = 0;
+		}
+
+		std::fclose(file);
+	}
+
+	return mask & 0x3F;
+}
+
+void store_dossier()
+{
+	dossier_mask |= load_dossier();
+
+	if (auto* file = open_file(dossier_path(), "wb"))
+	{
+		std::fprintf(file, "DOSSIER %d\n", dossier_mask);
+		std::fclose(file);
+	}
+}
+
 // [mod] Goldfire dossier: one piece per mission, from the first allied scientist who helps you
 const char* dossier_texts[6] = {
-	"DOSSIER 1/6 RECOVERED\rGOLDFIRE PAYS FOR A PRIVATE\rISLAND THROUGH A SHELL COMPANY",
-	"DOSSIER 2/6 RECOVERED\rTHE ISLAND HAS A VILLA AND\rITS OWN SHUTTLE HANGAR",
-	"DOSSIER 3/6 RECOVERED\rSUPPLY BOATS LEAVE THE CITY\rTUNNELS EVERY FRIDAY NIGHT",
-	"DOSSIER 4/6 RECOVERED\rPORT MANIFESTS: 'FURNITURE'\rSHIPPED TO A MEDITERRANEAN ADDRESS",
-	"DOSSIER 5/6 RECOVERED\rGOLDFIRE IS NOT A HOLOGRAM\rHE WATCHES FROM THE VILLA",
-	"DOSSIER 6/6 RECOVERED\rCOORDINATES CONFIRMED:\rVILLA GOLDFIRE",
+	"DOSSIER: THE MONEY\rGOLDFIRE PAYS FOR A PRIVATE ISLAND",
+	"DOSSIER: THE PLANS\rA VILLA WITH CELLARS AND NO WINDOWS",
+	"DOSSIER: THE BOATS\rSUPPLIES LEAVE EVERY FRIDAY NIGHT",
+	"DOSSIER: THE MANIFESTS\rFURNITURE THAT EATS ONCE A DAY",
+	"DOSSIER: THE MEDICAL NOTES\rGOLDFIRE TESTS THE SERUM ON HIMSELF",
+	"DOSSIER: THE COORDINATES\rVILLA GOLDFIRE",
 };
 
 void give_dossier_piece()
@@ -4313,8 +4521,9 @@ void give_dossier_piece()
 		count += (dossier_mask >> i) & 1;
 	}
 
-	// the text follows the order of the pieces found, so the story always builds up in sequence
-	DisplayInfoMsg(dossier_texts[std::max(0, count - 1)], MP_INTERROGATE, DISPLAY_MSG_STD_TIME * 4, MT_GENERAL);
+	store_dossier();
+	const auto text = std::string{dossier_texts[ep]} + "\r" + std::to_string(count) + " OF 6 - PRESS J TO READ IT";
+	DisplayInfoMsg(text.c_str(), MP_INTERROGATE, DISPLAY_MSG_STD_TIME * 4, MT_GENERAL);
 	play_named("shop_buy", 0.6F);
 	log_line("dossier: " + std::to_string(count) + "/6");
 }
@@ -4335,8 +4544,14 @@ void take_dossier_folder_impl()
 	give_dossier_piece();
 }
 
+int dossier_pieces()
+{
+	return dossier_mask | load_dossier();
+}
+
 int dossier_count()
 {
+	const auto dossier_mask = dossier_pieces();
 	auto count = 0;
 
 	for (auto i = 0; i < 6; ++i)
@@ -4349,7 +4564,7 @@ int dossier_count()
 
 void on_new_game()
 {
-	dossier_mask = 0;
+	dossier_mask = load_dossier();
 	briefed_episode = -1;
 	credits = 0;
 	crossbow_bolts = 20;
@@ -4451,6 +4666,7 @@ void load_state(const std::string& path)
 			char tag[16]{};
 			int mask = 0;
 			dossier_mask = (std::fscanf(file, "%15s %d", tag, &mask) == 2 && std::string{tag} == "DOSSIER") ? (mask & 0x3F) : 0;
+			dossier_mask |= load_dossier();
 
 			int air = 0;
 
@@ -5252,7 +5468,7 @@ void randomize_enemies(std::uint16_t* plane0, std::uint16_t* plane1)
 				{
 					const auto i = (ny * 64) + nx;
 
-					if (plane0[i] != here || plane1[i] != 0 || lane[i])
+					if (plane0[i] != here || plane1[i] != 0 || lane[i] || mesh_tile_taken(nx, ny))
 					{
 						continue;
 					}
@@ -5423,7 +5639,17 @@ bool on_mag_empty()
 
 	const auto kind = engine_weapon_kind(gamestate.weapon);
 
-	if (kind < 0 || ammo_reserve[kind] <= 0)
+	if (kind < 0)
+	{
+		return false;
+	}
+
+	if (switch_to_pistol())
+	{
+		return true;
+	}
+
+	if (ammo_reserve[kind] <= 0)
 	{
 		return false;
 	}
@@ -5580,6 +5806,28 @@ std::string floor_display_name()
 
 	return "FLOOR " + std::to_string(gamestate.mapon);
 }
+
+} // namespace
+
+std::string mod_level_place()
+{
+	const auto global = gamestate.episode * levels_per_episode_aog + gamestate.mapon;
+
+	for (const auto& l : mod_levels)
+	{
+		if (l.global_index == global)
+		{
+			const auto name = std::string{l.location};
+			const auto dash = name.find(" - ");
+			return dash == std::string::npos ? name : name.substr(dash + 3);
+		}
+	}
+
+	static const char* names[6] = {"STAR INSTITUTE", "FLOATING FORTRESS", "UNDERGROUND NETWORK", "STAR PORT", "HABITAT II", "SATELLITE DEFENSE"};
+	return std::string{names[std::max(0, std::min(5, static_cast<int>(gamestate.episode)))]} + " / FLOOR " + std::to_string(gamestate.mapon);
+}
+
+namespace {
 
 bool mod_level_available()
 {
@@ -5738,6 +5986,7 @@ void override_map(int global_map_index, std::uint16_t* plane0, std::uint16_t* pl
 	}
 
 	apply_level_pages(global_map_index);
+	load_level_mesh(find_mod_level(global_map_index) != nullptr ? global_map_index : -1);
 
 	if (find_mod_level(global_map_index) == nullptr)
 	{
@@ -8079,7 +8328,7 @@ void add_secret_marks()
 
 				if (free_tile(x - s.dx, y - s.dy) && free_tile(x + s.dx, y + s.dy))
 				{
-					level_decals.push_back(FloorDecal{x - s.dx, y - s.dy, hd_texture_id(s.tex), false, true});
+					level_decals.push_back(FloorDecal{x - s.dx, y - s.dy, hd_texture_id(s.tex), false, true, true});
 					text += " " + std::to_string(x - s.dx) + "," + std::to_string(y - s.dy);
 				}
 			}
@@ -8259,36 +8508,36 @@ void do_autosave_if_pending(double dt)
 		// which level was loaded and whether the player ended up inside a wall
 		if (debug_enabled() && player != nullptr)
 		{
-			const auto player_tx_ = static_cast<int>(player->tilex);
-			const auto player_ty_ = static_cast<int>(player->tiley);
-			const auto index = (gamestate.episode * levels_per_episode_aog) + gamestate.mapon;
+			const auto giocatore_x = static_cast<int>(player->tilex);
+			const auto giocatore_y = static_cast<int>(player->tiley);
+			const auto indice = (gamestate.episode * levels_per_episode_aog) + gamestate.mapon;
 
 			// `tilemap` holds only walls: a free tile is 0, a wall a low
 			// non-zero code (same rule as GetAreaNumber), so "tile 0"
 			// means floor, not void. The area comes from the area plane instead.
-			const auto tile = static_cast<int>(tilemap[player_tx_][player_ty_]);
-			const auto on_wall = tile != 0 && (tile & 0xC0) == 0;
+			const auto casella = static_cast<int>(tilemap[giocatore_x][giocatore_y]);
+			const auto su_muro = casella != 0 && (casella & 0xC0) == 0;
 			log_line("floor state: episode " + std::to_string(gamestate.episode) + " floor " + std::to_string(gamestate.mapon) +
-				" (index " + std::to_string(index) + ") player at " + std::to_string(player_tx_) + "," +
-				std::to_string(player_ty_) + " tile " + std::to_string(tile) + (on_wall ? " (wall)" : " (free)") +
-				" area " + std::to_string(GetAreaNumber(player_tx_, player_ty_)));
+				" (index " + std::to_string(indice) + ") player at " + std::to_string(giocatore_x) + "," +
+				std::to_string(giocatore_y) + " tile " + std::to_string(casella) + (su_muro ? " (wall)" : " (free)") +
+				" area " + std::to_string(GetAreaNumber(giocatore_x, giocatore_y)));
 
 			// actor details: dead, shootable, allies
-			auto dead = 0;
-			auto shootable = 0;
-			auto allies = 0;
-			auto lifeless = 0;
+			auto morti = 0;
+			auto sparabili = 0;
+			auto alleati = 0;
+			auto senza_vita = 0;
 
 			for (auto* ob = player->next; ob != nullptr; ob = ob->next)
 			{
-				dead += (ob->flags & FL_DEADGUY) != 0 ? 1 : 0;
-				shootable += (ob->flags & FL_SHOOTABLE) != 0 ? 1 : 0;
-				allies += (ob->flags & FL_FRIENDLY) != 0 ? 1 : 0;
-				lifeless += ob->hitpoints <= 0 ? 1 : 0;
+				morti += (ob->flags & FL_DEADGUY) != 0 ? 1 : 0;
+				sparabili += (ob->flags & FL_SHOOTABLE) != 0 ? 1 : 0;
+				alleati += (ob->flags & FL_FRIENDLY) != 0 ? 1 : 0;
+				senza_vita += ob->hitpoints <= 0 ? 1 : 0;
 			}
 
-			log_line("actors: dead " + std::to_string(dead) + ", shootable " + std::to_string(shootable) + ", allies " +
-				std::to_string(allies) + ", lifeless " + std::to_string(lifeless));
+			log_line("actors: dead " + std::to_string(morti) + ", shootable " + std::to_string(sparabili) + ", allies " +
+				std::to_string(alleati) + ", lifeless " + std::to_string(senza_vita));
 		}
 	}
 
@@ -8541,6 +8790,36 @@ void mark_floor_played(int episode, int map)
 	}
 }
 
+std::vector<std::string> floor_names(int episode)
+{
+	auto names = std::vector<std::string>(15);
+
+	for (const auto& f : menu_floors(episode))
+	{
+		if (f.map >= 0 && f.map < 15)
+		{
+			auto name = f.name;
+
+			if (name.empty()) // classic floors: the name is in the game texts
+			{
+				const auto old = std::string{LocationText};
+				LoadLocationText(static_cast<std::int16_t>((episode * levels_per_episode_aog) + f.map));
+
+				for (const auto* c = LocationText; *c != 0; ++c)
+				{
+					name += *c == '\r' || *c == '\n' ? "" : std::string(1, static_cast<char>(std::toupper(static_cast<unsigned char>(*c))));
+				}
+
+				std::snprintf(LocationText, MAX_LOCATION_DESC_LEN, "%s", old.c_str());
+			}
+
+			names[static_cast<std::size_t>(f.map)] = name;
+		}
+	}
+
+	return names;
+}
+
 std::vector<MenuFloor> menu_floors(int episode)
 {
 	auto out = std::vector<MenuFloor>{};
@@ -8664,6 +8943,11 @@ int go_to_villa()
 
 } // namespace
 
+bool villa_finished()
+{
+	return current_mod_global >= villa_first_index;
+}
+
 int mission_victory_action()
 {
 	if (!bstone_mod_is_aog())
@@ -8702,6 +8986,7 @@ int mission_victory_action()
 	{
 		const auto before = load_missions_done();
 		add_missions_done(1 << gamestate.episode);
+		run_mission_debrief(gamestate.episode, load_missions_done());
 
 		// it was the last one missing: all classic chapters are finished, on to the villa
 		if (gamestate.episode < 5 && before != 0x3F && load_missions_done() == 0x3F && has_villa)
@@ -9103,7 +9388,7 @@ void draw_overlay()
 {
 	erase_previous_overlay();
 
-	if (fullview_active() && playstate == ex_stillplaying)
+	if (fullview_active()) // even in the last instant of the floor: the bar flashed on death
 	{
 		// the old frame stays in the buffer but becomes transparent: the 3D scene shows underneath
 #undef ref_3d_view_top_y
@@ -10160,8 +10445,137 @@ void draw_flight_hands(int screen_w, int screen_h, std::vector<HdQuad>& out)
 
 } // namespace
 
+namespace {
+
+// Weapon strip: appears when switching, with the held weapon in the centre and its neighbours at the sides.
+void draw_weapon_strip(std::vector<HdQuad>& out, float W, float H, float S, double now, const HdFont& font_mid, const HdFont& font_small, int t_white, int t_shade)
+{
+	const auto age = now - weapon_strip_at;
+
+	if (age > 2.0 || age < 0.0)
+	{
+		return;
+	}
+
+	struct Info { int id; const char* key; const char* icon; const char* name; };
+
+	static const Info infos[] = {
+		{wp_autocharge, "1", "icon_pistol", "SILENCED PISTOL"}, {wp_pistol, "2", "icon_sfp", "SLOW FIRE PROTECTOR"}, {wp_burst_rifle, "3", "icon_rifle", "ASSAULT RIFLE"},
+		{wp_ion_cannon, "4", "icon_ion", "NEUTRON DISRUPTOR"}, {wp_grenade, "5", "icon_pdu", "PLASMA UNIT"}, {100, "6", "icon_knife", "COMBAT KNIFE"},
+		{101, "7", "icon_crossbow", "CROSSBOW"}, {102, "8", "icon_grenade", "GRENADES"}, {103, "9", "icon_shotgun", "SHOTGUN"}, {104, "0", "icon_rail", "RAIL GUN"}, {105, "V", "icon_rotary", "ROTARY CANNON"}};
+
+	auto owned = std::vector<Info>{};
+	auto at = 0;
+	const auto current = grenade_return_id >= 0 ? grenade_return_id : current_weapon_id();
+
+	for (const auto& i : infos)
+	{
+		const auto has = i.id >= 100 ? weapon_slot_available(i.id - 100) : (gamestate.weapons & (1 << i.id)) != 0;
+
+		if (has)
+		{
+			if (i.id == current)
+			{
+				at = static_cast<int>(owned.size());
+			}
+
+			owned.push_back(i);
+		}
+	}
+
+	const auto count = static_cast<int>(owned.size());
+
+	if (count == 0)
+	{
+		return;
+	}
+
+	// position sliding towards the chosen weapon, along the shorter way round
+	static auto shown = 0.0;
+	static auto last = 0.0;
+	const auto dt = std::max(0.0, std::min(0.1, now - last));
+	auto delta = std::fmod(at - shown, static_cast<double>(count));
+	delta = delta > count / 2.0 ? delta - count : (delta < -count / 2.0 ? delta + count : delta);
+	shown = now - last > 0.5 ? at : shown + (delta * (1.0 - std::exp(-dt * 20.0)));
+	shown = std::fmod(shown + count, static_cast<double>(count));
+	last = now;
+
+	const auto k = std::min(1.0, age / 0.08) * (1.0 - std::max(0.0, (age - 1.5) / 0.5));
+	const auto cy = 236.0F * S;                    // at the top, below the eye: the weapon in hand does not cover it
+	static_cast<void>(H);
+	const auto step = 270.0F * S;
+	const auto side = std::min(2, (count - 1) / 2);
+	const auto two = count == 2;
+	static_cast<void>(t_shade);
+
+	// dark band fading at the sides
+	for (auto i = 0; i < 40; ++i)
+	{
+		const auto u = (i + 0.5) / 40.0;
+		const auto f = std::min(1.0, std::min(u, 1.0 - u) / 0.22);
+		const auto bx = (W / 2.0F) + (static_cast<float>(i - 20) * 39.0F * S);
+		hd_rect(out, t_white, bx, cy - (92.0F * S), bx + (39.0F * S), cy + (146.0F * S), HdColor{6, 10, 18, static_cast<std::uint8_t>(205 * k * f * f)});
+	}
+
+
+	for (auto i = 0; i < count; ++i)
+	{
+		auto d = std::fmod(i - shown, static_cast<double>(count));
+		d = d > count / 2.0 ? d - count : (d < -count / 2.0 ? d + count : d);
+
+		if (std::abs(d) > (two ? 1.2 : side + 0.6))
+		{
+			continue;
+		}
+
+		const auto near_k = std::max(0.0, 1.0 - std::abs(d));                       // 1 = in hand
+		const auto edge = std::max(0.0, 1.0 - (std::max(0.0, std::abs(d) - side + (two ? -1.0 : 0.0)) / 0.6));
+		const auto a = k * (0.55 + (0.45 * near_k)) * edge;
+		const auto w = static_cast<float>(190.0 + (100.0 * near_k)) * S;
+		const auto cx = (W / 2.0F) + (static_cast<float>(d) * step);
+		const auto& q = owned[static_cast<std::size_t>(i)];
+		const auto usable = weapon_id_usable(q.id) && !(q.id == 101 && crossbow_bolts == 0);
+		const auto tint = usable ? HdColor{255, 255, 255, 255} : HdColor{255, 110, 90, 255};
+		hd_rect(out, hd_tex(q.icon), cx - (w / 2.0F), cy - (w / 4.0F), cx + (w / 2.0F), cy + (w / 4.0F), hd_alpha(tint, a));
+
+		if (near_k > 0.5)
+		{
+			hd_rect(out, t_white, cx - (110.0F * S), cy + (80.0F * S), cx + (110.0F * S), cy + (83.0F * S), hd_alpha(hd_gold, k * near_k));
+			hd_text(out, font_mid, q.name, cx, cy + (84.0F * S), 30.0F * S, hd_alpha(hd_gold, k * near_k), 1);
+		}
+		else
+		{
+			hd_text(out, font_small, q.key, cx, cy + (62.0F * S), 26.0F * S, hd_alpha(hd_white, a * 1.5), 1);
+		}
+
+		// ammo: red when empty
+		auto ammo = std::string{};
+
+		if (q.id == 101) { ammo = std::to_string(crossbow_bolts); }
+		else if (q.id == 102) { ammo = std::to_string(grenades); }
+		else if (q.id != 100 && q.id != wp_autocharge)
+		{
+			const auto kind = q.id == 103 ? static_cast<int>(ak_shells) : (q.id == 104 ? static_cast<int>(ak_rail) : (q.id == 105 ? static_cast<int>(ak_rotary) : engine_weapon_kind(q.id)));
+			ammo = kind >= 0 ? std::to_string(ammo_mag[kind]) + " / " + std::to_string(ammo_reserve[kind]) : std::string{};
+		}
+
+		if (!ammo.empty())
+		{
+			hd_text(out, font_small, ammo, cx, cy + ((near_k > 0.5 ? 118.0F : 92.0F) * S), 24.0F * S, hd_alpha(usable ? hd_dim : hd_red, near_k > 0.5 ? k : a * 1.5), 1);
+		}
+	}
+}
+
+} // namespace
+
 void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 {
+	if (story_active())
+	{
+		build_story_overlay(screen_w, screen_h, out);
+		return;
+	}
+
 	if (menu_view().active)
 	{
 		build_menu_overlay(screen_w, screen_h, out);
@@ -10532,6 +10946,8 @@ void build_hd_overlay(int screen_w, int screen_h, std::vector<HdQuad>& out)
 
 		hd_text(out, font_mid, hd_weapon_name(), right, base_y - 30.0F * S, 26.0F * S, hd_gold, 2);
 	}
+
+	draw_weapon_strip(out, W, H, S, now, font_mid, font_small, t_white, t_shade);
 
 	// --- message notice
 	{

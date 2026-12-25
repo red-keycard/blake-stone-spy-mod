@@ -7718,6 +7718,7 @@ void read_text_config()
 void ReadConfig()
 {
 	read_text_config();
+	in_set_missing_mod_bindings(); // [mod]
 }
 
 
@@ -9743,7 +9744,7 @@ void DemoLoop()
 
 		vid_is_movie = false;
 
-		if (!gp_no_intro_outro() && !gp_no_intro_outro())
+		if (!gp_no_intro_outro() && !bstone_mod::story_available()) // [mod] the 1993 loop of title and scores is no longer needed'
 		{
 			vid_is_movie = true;
 
@@ -11093,6 +11094,28 @@ auto gp_all_floors_cvar = bstone::CVar{
 	bstone::CVarFlags::archive,
 	gp_all_floors_cvar_default};
 
+// gp_secret_marks
+
+constexpr auto gp_secret_marks_cvar_name = bstone::StringView{"gp_secret_marks"};
+constexpr auto gp_secret_marks_cvar_default = true;
+
+auto gp_secret_marks_cvar = bstone::CVar{
+	bstone::CVarBoolTag{},
+	gp_secret_marks_cvar_name,
+	bstone::CVarFlags::archive,
+	gp_secret_marks_cvar_default};
+
+// gp_auto_pistol
+
+constexpr auto gp_auto_pistol_cvar_name = bstone::StringView{"gp_auto_pistol"};
+constexpr auto gp_auto_pistol_cvar_default = true;
+
+auto gp_auto_pistol_cvar = bstone::CVar{
+	bstone::CVarBoolTag{},
+	gp_auto_pistol_cvar_name,
+	bstone::CVarFlags::archive,
+	gp_auto_pistol_cvar_default};
+
 // gp_vanilla_fizzle_fx
 
 constexpr auto gp_vanilla_fizzle_fx_cvar_name = bstone::StringView{"gp_vanilla_fizzle_fx"};
@@ -11132,6 +11155,8 @@ void gp_initialize_cvars(bstone::CVarMgr& cvar_mgr)
 	cvar_mgr.add(gp_no_fade_in_or_out_cvar);
 	cvar_mgr.add(gp_no_weapon_bobbing_cvar);
 	cvar_mgr.add(gp_all_floors_cvar); // [mod]
+	cvar_mgr.add(gp_auto_pistol_cvar); // [mod]
+	cvar_mgr.add(gp_secret_marks_cvar); // [mod]
 	cvar_mgr.add(gp_vanilla_fizzle_fx_cvar);
 	cvar_mgr.add(gp_ps_map_in_stats_cvar);
 }
@@ -11277,6 +11302,26 @@ bool gp_all_floors() noexcept
 void gp_all_floors(bool is_enable)
 {
 	gp_all_floors_cvar.set_bool(is_enable);
+}
+
+bool gp_auto_pistol() noexcept
+{
+	return gp_auto_pistol_cvar.get_bool();
+}
+
+bool gp_secret_marks() noexcept
+{
+	return gp_secret_marks_cvar.get_bool();
+}
+
+void gp_secret_marks(bool is_enable)
+{
+	gp_secret_marks_cvar.set_bool(is_enable);
+}
+
+void gp_auto_pistol(bool is_enable)
+{
+	gp_auto_pistol_cvar.set_bool(is_enable);
 }
 
 bool gp_no_weapon_bobbing() noexcept

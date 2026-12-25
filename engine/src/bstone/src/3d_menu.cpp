@@ -128,6 +128,8 @@ enum sw2_labels
 	SW2_VANILLA_FIZZLE_FX,
 	SW2_PS_MAP_IN_STATS,
 	SW2_ALL_FLOORS, // [mod]
+	SW2_AUTO_PISTOL, // [mod]
+	SW2_SECRET_MARKS, // [mod]
 }; // sw2_labels
 
 enum MenuVideoLables
@@ -429,7 +431,7 @@ CP_iteminfo SwitchItems = {MENU_X, 0, 0, 0, 0, 9, {87, -1, 132, 7, 1}};
 CP_iteminfo video_items = {MENU_X, MENU_Y + 30, 5, 0, 0, 9, {77, -1, 154, 7, 1}};
 CP_iteminfo video_mode_items = {MENU_X - 31, MENU_Y + 10, 8, 0, 0, 9, {67, -1, 184, 7, 1}};
 CP_iteminfo texturing_items = {MENU_X, MENU_Y + 10, 7, 0, 0, 9, {77, -1, 154, 7, 1}};
-CP_iteminfo switches2_items = {MENU_X, MENU_Y + 30, 6, 0, 0, 9, {87, -1, 132, 7, 1}};
+CP_iteminfo switches2_items = {MENU_X, MENU_Y + 30, 8, 0, 0, 9, {87, -1, 132, 7, 1}};
 // BBi
 
 
@@ -446,8 +448,8 @@ CP_itemtype MainMenu[] = {
 	{AT_ENABLED, "HIGH SCORES", CP_ViewScores},
 	{AT_DISABLED, "", nullptr},
 	{AT_ENABLED, "STORY", CP_BlakeStoneSaga},
-	{AT_READIT, "INSTRUCTIONS", CP_ReadThis},
-	{AT_READIT, "ORDERING INFO", CP_OrderingInfo},
+	{AT_READIT, "FIELD MANUAL", CP_ReadThis},
+	{AT_READIT, "DOSSIER", CP_OrderingInfo},
 	{AT_ENABLED, "QUIT GAME", nullptr}
 };
 
@@ -508,6 +510,8 @@ CP_itemtype switch2_menu[] =
 	{AT_ENABLED, "VANILLA FIZZLE FX", 0},
 	{AT_ENABLED, "[PS] MAP IN STATS", 0},
 	{AT_ENABLED, "ALL FLOORS UNLOCKED", 0}, // [mod]
+	{AT_ENABLED, "PISTOL WHEN EMPTY", 0}, // [mod]
+	{AT_ENABLED, "SHOW SECRET PASSAGES", 0}, // [mod]
 };
 
 CP_itemtype NewEmenu[] = {
@@ -1089,16 +1093,18 @@ static BindsItems binds = {
 
 	{"WEAPONS", 0, nullptr, },
 	{"ATTACK", 0, &in_bindings[e_bi_attack], },
-	{"AUTO CHARGE PISTOL", 0, &in_bindings[e_bi_weapon_1], },
+	{"SILENCED PISTOL", 0, &in_bindings[e_bi_weapon_1], },
 	{"SLOW FIRE PROTECTOR", 0, &in_bindings[e_bi_weapon_2], },
 	{"RAPID ASSAULT WEAPON", 0, &in_bindings[e_bi_weapon_3], },
 	{"DUAL NEUTRON DISRUPTOR", 0, &in_bindings[e_bi_weapon_4], },
 	{"PLASMA DISCHARGE UNIT", 0, &in_bindings[e_bi_weapon_5], },
-	{"ANTI-PLASMA CANNON (PS)", 0, &in_bindings[e_bi_weapon_6], },
-	{"FISSION DETONATOR (PS)", 0, &in_bindings[e_bi_weapon_7], },
+	{"COMBAT KNIFE", 0, &in_bindings[e_bi_weapon_6], },
+	{"CROSSBOW (SECOND KEY)", 0, &in_bindings[e_bi_weapon_7], },
 	{"", 0, nullptr, },
 	{"CYCLE NEXT", 0, &in_bindings[e_bi_cycle_next_weapon], },
 	{"CYCLE PREVIOUS", 0, &in_bindings[e_bi_cycle_previous_weapon], },
+	{"QUICK SILENCED PISTOL", 0, &in_bindings[e_bi_quick_pistol], }, // [mod]
+	{"QUICK GRENADE", 0, &in_bindings[e_bi_quick_grenade], }, // [mod]
 	{"", 0, nullptr, },
 
 	{"INTERACTION", 0, nullptr, },
@@ -1107,6 +1113,7 @@ static BindsItems binds = {
 
 	{"HUD", 0, nullptr, },
 	{"STATS", 0, &in_bindings[e_bi_stats], },
+	{"DOSSIER", 0, &in_bindings[e_bi_dossier], }, // [mod]
 	{"MAGNIFY RADAR (PS)", 0, &in_bindings[e_bi_radar_magnify], },
 	{"MINIFY RADAR (PS)", 0, &in_bindings[e_bi_radar_minify], },
 	{"", 0, nullptr, },
@@ -1914,6 +1921,12 @@ void binds_draw_menu()
 
 void HelpScreens()
 {
+	if (bstone_mod::story_available()) // [mod] F1 opens the new manual
+	{
+		bstone_mod::run_field_manual();
+		return;
+	}
+
 	HelpPresenter(nullptr, false, HELPTEXT, true);
 }
 
@@ -2267,6 +2280,11 @@ void DrawMainMenu()
 		row->sub = continue_note;
 	}
 
+	if (auto* row = hd_row(MM_DOSSIER)) // [mod]
+	{
+		row->sub = std::to_string(bstone_mod::dossier_count()) + "/6";
+	}
+
 	VW_UpdateScreen();
 }
 
@@ -2274,6 +2292,14 @@ void CP_ReadThis(
 	std::int16_t)
 {
 	ControlPanelFree();
+
+	if (bstone_mod::story_available()) // [mod]
+	{
+		bstone_mod::run_field_manual();
+		ControlPanelAlloc();
+		return;
+	}
+
 	HelpScreens();
 	ControlPanelAlloc();
 }
@@ -2282,6 +2308,14 @@ void CP_OrderingInfo(
 	std::int16_t)
 {
 	ControlPanelFree();
+
+	if (bstone_mod::story_available()) // [mod]
+	{
+		bstone_mod::run_dossier_screen();
+		ControlPanelAlloc();
+		return;
+	}
+
 	HelpPresenter("", false, ORDERTEXT, true);
 	ControlPanelAlloc();
 }
@@ -2290,6 +2324,14 @@ void CP_BlakeStoneSaga(
 	std::int16_t)
 {
 	ControlPanelFree();
+
+	if (bstone_mod::story_available()) // [mod]
+	{
+		bstone_mod::run_story_intro(true);
+		ControlPanelAlloc();
+		return;
+	}
+
 	HelpPresenter("", false, SAGATEXT, true);
 	ControlPanelAlloc();
 }
@@ -2674,7 +2716,8 @@ secondpart:
 	ControlPanelFree();
 	bstone_mod::set_start_floor(is_mission_start ? -1 : floor); // [mod]
 
-	if (is_mission_start && Breifing(BT_INTRO, episode))
+	// [mod] the 1993 briefing is no longer needed: the new one starts as soon as the floor is loaded
+	if (is_mission_start && !bstone_mod::story_available() && Breifing(BT_INTRO, episode))
 	{
 		CA_CacheScreen(BACKGROUND_SCREENPIC);
 		ControlPanelAlloc();
@@ -4798,10 +4841,26 @@ void ReadAnyControl(
 // DRAW DIALOG AND CONFIRM YES OR NO TO QUESTION
 //
 ////////////////////////////////////////////////////////////////////
+bool confirm_yes_once = false; // [mod] the question has already been asked
+
 std::int16_t Confirm(
 	const char* string)
 {
 	std::int16_t xit = 0, x, y, tick = 0, whichsnd[2] = {ESCPRESSEDSND, SHOOTSND};
+
+	// [mod] outside the menu the question no longer uses the 1993 box
+	if (!hd_view().active && bstone_mod::story_available())
+	{
+		if (confirm_yes_once)
+		{
+			confirm_yes_once = false;
+			return 1;
+		}
+
+		const auto is_yes = bstone_mod::run_question(string, string != ENDGAMESTR);
+		menu_play_sound(whichsnd[is_yes ? 1 : 0]);
+		return is_yes ? 1 : 0;
+	}
 
 
 	Message(string);
@@ -6681,6 +6740,8 @@ void draw_switch2_description(
 		"TOGGLES VANILLA FIZZLE FX",
 		"TOGGLES MAP IN STATS (PLANET STRIKE)",
 		"ANY FLOOR CAN BE CHOSEN, EVEN IF NEVER PLAYED",
+		"EMPTY MAGAZINE: THE SILENCED PISTOL COMES UP BY ITSELF",
+		"LINES ON THE FLOOR IN FRONT OF SECRET PASSAGES",
 	};
 
 	const auto& assets_info = get_assets_info();
@@ -6772,6 +6833,20 @@ void draw_all_switch2_lights(
 					shape += 1;
 				}
 				break;
+
+			case SW2_AUTO_PISTOL: // [mod]
+				if (gp_auto_pistol())
+				{
+					shape += 1;
+				}
+				break;
+
+			case SW2_SECRET_MARKS: // [mod]
+				if (gp_secret_marks())
+				{
+					shape += 1;
+				}
+				break;
 			}
 
 			VWB_DrawPic(switches2_items.x - 16, switches2_items.y + (i * switches2_items.y_spacing) - 1, shape);
@@ -6846,6 +6921,18 @@ void cp_switches2(
 
 		case SW2_ALL_FLOORS: // [mod]
 			gp_all_floors(!gp_all_floors());
+			ShootSnd();
+			draw_switch2_menu();
+			break;
+
+		case SW2_AUTO_PISTOL: // [mod]
+			gp_auto_pistol(!gp_auto_pistol());
+			ShootSnd();
+			draw_switch2_menu();
+			break;
+
+		case SW2_SECRET_MARKS: // [mod]
+			gp_secret_marks(!gp_secret_marks());
 			ShootSnd();
 			draw_switch2_menu();
 			break;

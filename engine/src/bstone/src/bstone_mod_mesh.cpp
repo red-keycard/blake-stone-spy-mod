@@ -189,6 +189,11 @@ bool wall_side_hidden(int x, int y, int side)
 	return nx >= 0 && ny >= 0 && nx < MAPSIZE && ny < MAPSIZE && (cells[nx][ny] & cf_mesh) != 0;
 }
 
+bool mesh_tile_taken(int x, int y)
+{
+	return x >= 0 && y >= 0 && x < MAPSIZE && y < MAPSIZE && (cells[x][y] & (cf_glass | cf_block)) != 0;
+}
+
 // tiles taken by the model: valid after loading a save too
 void apply_mesh_blocks()
 {

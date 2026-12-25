@@ -3965,6 +3965,10 @@ void gp_no_fade_in_or_out(bool is_enable);
 
 bool gp_all_floors() noexcept; // [mod]
 void gp_all_floors(bool is_enable);
+bool gp_auto_pistol() noexcept; // [mod] empty magazine: switch to the pistol
+void gp_auto_pistol(bool is_enable);
+bool gp_secret_marks() noexcept; // [mod] lines on the floor in front of secret passages
+void gp_secret_marks(bool is_enable);
 
 bool gp_no_weapon_bobbing() noexcept;
 void gp_no_weapon_bobbing(bool is_enable);

@@ -117,6 +117,13 @@ void DisplayPrepingMsg(
 {
 	vid_set_ui_mask_3d(false);
 
+	if (bstone_mod::story_available()) // [mod]
+	{
+		const auto msg = std::string{text};
+		bstone_mod::story_loading(msg.find("Load") != std::string::npos || msg.find("LOAD") != std::string::npos ? 1 : (msg.find("Sav") != std::string::npos || msg.find("SAV") != std::string::npos ? 2 : 0));
+		return;
+	}
+
 	// Cache-in font
 	//
 	fontnumber = 1;

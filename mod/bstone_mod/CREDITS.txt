@@ -14,3 +14,4 @@ Furniture, creatures, textures, levels and level sounds of the mod: original, ma
 Modern menu: Rajdhani font, Copyright (c) 2014 Indian Type Foundry, SIL Open Font License 1.1 (https://scripts.sil.org/OFL).
 Used in hd/menu_f_title, menu_f_item and menu_f_text. Background and mission images: original to the project.
 Muzzle flashes (hd/flash_*.png) and menu background: original works of the project. Blake's figure in the menu is not a file: it is computed at startup from the data of the original game.
+Introduction, dossier, ending and weapon icons (hd/story_*.png, hd/icon_*.png): original works of the project, drawn by tools/blender/story_art.py.
