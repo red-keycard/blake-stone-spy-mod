@@ -1,5 +1,7 @@
 # Blake Stone Spy Mod
 
+**Website and downloads: [red-keycard.github.io/blake-stone-spy-mod](https://red-keycard.github.io/blake-stone-spy-mod/)**
+
 Free, unofficial fan mod for **Blake Stone: Aliens of Gold** (1993), built on the open source port [BStone](https://github.com/bibendovsky/bstone). The game becomes a spy story: stealth, new levels, HD weapons, a flight sequence and a modern menu.
 
 ![The hangar](docs/img/hangar.jpg)
