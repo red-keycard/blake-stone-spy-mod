@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Downloads - Blake Stone Spy Mod</title>
+<style>body{margin:0;background:#0a1122;color:#dfe6f3;font:18px/1.5 system-ui,sans-serif}main{max-width:640px;margin:auto;padding:48px 24px}h1{font-size:2rem;margin:0 0 8px}#t{font-size:4rem;font-weight:700;line-height:1.1;color:#f9bf57}table{width:100%;border-collapse:collapse;margin-top:28px}th,td{text-align:left;padding:10px 0;border-bottom:1px solid #2b3854}th+th,td+td{text-align:right}</style></head>
+<body><main><h1>Downloads</h1><div id="t">…</div><p id="m">Windows and Linux installers, all versions.</p><table><thead><tr><th>Version</th><th>Windows</th><th>Linux</th></tr></thead><tbody id="b"></tbody></table></main>
+<script>
+const $=i=>document.getElementById(i);
+fetch("https://api.github.com/repos/"+location.hostname.split(".")[0]+"/"+location.pathname.split("/")[1]+"/releases?per_page=100").then(r=>{if(!r.ok)throw 0;return r.json()}).then(rs=>{
+let t=0;const n=(r,x)=>r.assets.filter(a=>a.name.endsWith(x)).reduce((s,a)=>s+a.download_count,0);
+rs.forEach(r=>{const w=n(r,".exe"),l=n(r,".run");t+=w+l;const tr=$("b").insertRow();[r.name||r.tag_name,w,l].forEach(v=>tr.insertCell().textContent=v)});
+$("t").textContent=t;if(!rs.length)$("m").textContent="No release has been published yet."}).catch(()=>{$("t").textContent="–";$("m").textContent="GitHub did not answer. Try again in an hour."});
+</script></body></html>

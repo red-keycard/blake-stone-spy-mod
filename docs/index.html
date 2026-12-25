@@ -74,6 +74,7 @@ footer p{max-width:80ch}
 <a class="btn" id="lin" href="download/blake-stone-spy-mod-linux.run" download>Download for Linux<small>Installer, 47 MB</small></a>
 </div>
 <p class="need">Free. You need your own copy of Blake Stone: Aliens of Gold, from Steam or GOG.</p>
+<p class="need" id="count" hidden></p>
 </div>
 </header>
 <main>
@@ -136,6 +137,11 @@ tabs.onkeydown=e=>{const d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.
 show(0);
 if(/Linux/.test(navigator.userAgent)&&!/Android/.test(navigator.userAgent)){$("win").classList.remove("main");$("lin").classList.add("main")}
 if(location.hostname.endsWith(".github.io")){$("src").href="https://github.com/"+location.hostname.split(".")[0]+"/"+(location.pathname.split("/")[1]||location.hostname);$("src").hidden=false}
+// Downloads: once a GitHub release exists, the buttons use its files (GitHub counts them) and the total appears from 50 up.
+if(location.hostname.endsWith(".github.io"))fetch("https://api.github.com/repos/"+location.hostname.split(".")[0]+"/"+location.pathname.split("/")[1]+"/releases?per_page=100").then(r=>r.ok?r.json():[]).then(rs=>{
+let n=0;rs.forEach(r=>r.assets.forEach(a=>{if(/\.(exe|run)$/.test(a.name))n+=a.download_count}));
+["win","lin"].forEach(id=>{const f=$(id).getAttribute("href").split("/").pop(),a=rs.length&&rs[0].assets.find(a=>a.name===f);if(a)$(id).href=a.browser_download_url});
+if(n>=50){$("count").textContent=n.toLocaleString("en")+" downloads so far";$("count").hidden=false}}).catch(()=>{});
 </script>
 </body>
 </html>
