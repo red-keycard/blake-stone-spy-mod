@@ -10,8 +10,8 @@ Free, unofficial fan mod for **Blake Stone: Aliens of Gold** (1993), built on th
 
 | System | File |
 |---|---|
-| Windows 10/11, 64-bit | [blake-stone-spy-mod-windows-setup.exe](https://github.com/red-keycard/blake-stone-spy-mod/releases/latest/download/blake-stone-spy-mod-windows-setup.exe) |
-| Linux, 64-bit (Ubuntu 24.04, Debian 13, Fedora 39 or newer) | [blake-stone-spy-mod-linux.run](https://github.com/red-keycard/blake-stone-spy-mod/releases/latest/download/blake-stone-spy-mod-linux.run) |
+| Windows 10/11, 64-bit | [blake-stone-spy-mod-windows-setup.exe](https://github.com/red-keycard/blake-stone-spy-mod/raw/main/docs/download/blake-stone-spy-mod-windows-setup.exe) |
+| Linux, 64-bit (Ubuntu 24.04, Debian 13, Fedora 39 or newer) | [blake-stone-spy-mod-linux.run](https://github.com/red-keycard/blake-stone-spy-mod/raw/main/docs/download/blake-stone-spy-mod-linux.run) |
 
 **You need your own copy of the original game** (Steam or GOG). Its files are not included and are never modified. The installer looks for them and asks for the folder if it cannot find them.
 
